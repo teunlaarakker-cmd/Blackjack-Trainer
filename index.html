@@ -45,7 +45,10 @@ h1{font-family:var(--display);font-weight:400;font-size:1.4rem;letter-spacing:.0
 .gear{width:36px;height:36px;border-radius:50%;background:transparent;border:1px solid var(--gold-dim);font-size:1rem;line-height:1;flex-shrink:0}
 .gear.txt{font-size:.72rem;font-weight:800;letter-spacing:.04em}
 .gear[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
-.statline{font-size:.74rem;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.statrow{display:flex;align-items:center;gap:8px}
+.pill.small{padding:4px 10px;font-size:.74rem;flex-shrink:0}
+.pill:disabled{opacity:.35;cursor:default}
+.statline{flex:1;min-width:0;font-size:.74rem;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .scene{flex:1;min-height:0;position:relative;overflow:hidden;border-radius:22px 22px 48px 48px;--cw:56px;--cs:30px;--mv:300ms;--cmv:430ms;
   background:radial-gradient(70% 45% at 50% 0%,rgba(255,236,180,.2),transparent 75%),radial-gradient(120% 100% at 50% 25%,var(--felt-hi),var(--felt) 55%,var(--felt-deep));
@@ -182,7 +185,7 @@ h1{font-family:var(--display);font-weight:400;font-size:1.4rem;letter-spacing:.0
       <button id="setBtn" class="gear" aria-label="Instellingen / Settings">&#9881;&#xFE0E;</button>
     </div>
   </header>
-  <div class="statline" id="statTxt"></div>
+  <div class="statrow"><button id="restartBtn" class="pill small" data-i="restart"></button><div class="statline" id="statTxt"></div></div>
 
   <main class="scene" id="scene">
     <div class="tray"><i class="c5"></i><i class="c25"></i><i class="c100"></i><i class="c500"></i><i class="c2_5"></i></div>
@@ -245,6 +248,17 @@ h1{font-family:var(--display);font-weight:400;font-size:1.4rem;letter-spacing:.0
     </div>
     <div id="qRes" hidden></div>
     <button class="act" id="qCont" hidden data-i="qCont"></button>
+  </div>
+</div>
+
+<div class="wrap" id="restart" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="rTitle">
+    <h2 id="rTitle" data-i="rTitle"></h2>
+    <button class="act money" id="rAll" data-i="rAll"></button>
+    <p class="rules" data-i="rAllTxt"></p>
+    <button class="act" id="rShoe" data-i="rShoe"></button>
+    <p class="rules" data-i="rShoeTxt"></p>
+    <button class="act ghost" id="rCancel" data-i="rCancel"></button>
   </div>
 </div>
 
@@ -323,6 +337,10 @@ const STR = {
           'Bets run from 5 to 500. Tap a chip to bet and tap your bet to take the last chip back. An empty bank can be refilled to 500, and every refill is counted in your results.'],
   rules4:['Als app gebruiken: open de trainer op je computer in de Claude desktop app en kies Installeer als app. Op je telefoon open je hem in Chrome, tik je op de drie puntjes en kies je Toevoegen aan startscherm.',
           'Use it as an app: on your computer, open the trainer in the Claude desktop app and choose Install as app. On your phone, open it in Chrome, tap the three dots and choose Add to Home screen.'],
+  restart:['\u21bb Herstart','\u21bb Restart'], rTitle:['Opnieuw beginnen?','Start again?'],
+  rAll:['Alles opnieuw','Restart everything'], rAllTxt:['Bank terug naar 500, een nieuw geschudde slof, telling op 0 en je scores op 0.','Bank back to 500, a freshly shuffled shoe, count at 0 and your scores at 0.'],
+  rShoe:['Kaarten schudden','Reshuffle the cards'], rShoeTxt:['Alleen een nieuw geschudde slof en telling op 0. Je bank en scores blijven staan.','Only a freshly shuffled shoe and count at 0. Your bank and scores stay.'],
+  rCancel:['Annuleren','Cancel'],
   reset:['Reset mijn statistieken en bank','Reset my stats and bank'], done:['Klaar','Done']
 };
 function applyLang(){
@@ -709,6 +727,7 @@ function renderControls(){
   const broke = stats.bank < 5, cap = Math.min(500, stats.bank), db = $('dealBtn');
   db.textContent = broke ? tr('Bank aanvullen tot 500', 'Refill bank to 500') : quizDue() ? tr('Teltest', 'Count check') : tr('Delen', 'Deal'); db.disabled = !broke && S.bet < 5;
   document.querySelectorAll('.chipbtn').forEach(b => { b.disabled = broke || S.bet + (+b.dataset.v) > cap; });
+  $('restartBtn').disabled = t !== 'deal';
   $('betClear').disabled = !S.betChips.length; $('betClear').style.opacity = S.betChips.length ? 1 : 0.35;
   return inRound;
 }
@@ -999,6 +1018,18 @@ $('recExport').onclick = recExport;
 $('recClear').onclick = () => { if (!LOG.armed) { LOG.armed = true; recUI(); setTimeout(() => { LOG.armed = false; recUI(); }, 4000); return; } LOG.armed = false; LOG.rounds = []; LOG.checks = []; logSave(); recUI(); renderTop(); };
 $('sPace').oninput = e => { cfg.pace = Math.round(+e.target.value * 10) / 10; setSpeed(); $('paceTxt').textContent = fix1(cfg.pace) + ' s'; };
 $('sPace').onchange = () => { save(); pushState(); };
+async function restart(all){
+  if (!S.pending || S.pending.type !== 'deal') return;
+  $('restart').hidden = true; S.pending = null; renderControls();
+  await Promise.all(V.busy);
+  await sweep(); await shuffle();
+  if (all) Object.assign(stats, {dec:0, ok:0, qz:0, qok:0, net:0, hands:0, bank:500, refills:0, epoch: (stats.epoch || 1) + 1});
+  S.pending = {type:'deal'}; if (all && S.bet < 5) S.bet = 5; syncVisual(); save(); pushState(); renderControls(); layout(); startHint();
+}
+$('restartBtn').onclick = () => { if (S.pending && S.pending.type === 'deal') $('restart').hidden = false; };
+$('rAll').onclick = () => restart(true);
+$('rShoe').onclick = () => restart(false);
+$('rCancel').onclick = () => { $('restart').hidden = true; };
 const fbEl = $('fb');
 fbEl.onclick = () => { const o = fbEl.classList.toggle('open'); try { localStorage.setItem('cutcard_fb', o ? '1' : '0'); } catch (e) {} };
 const SEL = {sDecks:'decks', sPen:'pen', sBots:'bots', sQuiz:'quiz', sIns:'ins', sPay:'pay', sRec:'rec'};
@@ -1009,7 +1040,7 @@ for (const id in SEL) $(id).onchange = e => {
   save(); pushState(); renderTop(); renderControls();
 };
 document.addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey || e.altKey || !$('settings').hidden || !$('quiz').hidden) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || !$('settings').hidden || !$('quiz').hidden || !$('restart').hidden) return;
   const k = e.key.toLowerCase(), map = {h:'H', k:'H', s:'S', p:'P', d:'D'};
   if (S.pending && S.pending.type === 'act' && map[k]) answer('act', map[k]);
   else if (k === 'y' || k === 'j' || k === 'n') answer('ins', k === 'n' ? 'N' : 'Y');
