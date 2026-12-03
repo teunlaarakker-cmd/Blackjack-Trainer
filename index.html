@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#082219">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<style>:root{color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}body{margin:0}img{max-width:100%}</style>
+<title>Cut Card Trainer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Manrope:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: the table is one scene. Dealer tray, shoe and discard tray along the top, dealer cards under them,
+   your cards and bet spot in the middle, your bank as chip stacks in the bottom left corner.
+   Verdict strip and action buttons sit under the table in thumb reach. One committed casino look, no light theme. */
+:root{
+  color-scheme:dark;
+  --felt:#0f4130; --felt-hi:#1f6a4e; --felt-deep:#082219; --wood:#4b2e1a;
+  --gold:#d8b25c; --gold-dim:#8f7a45;
+  --cream:#f4ecd6; --ink:#1b1a15; --card-red:#b02a20; --card-back:#7b1f2a;
+  --text:#efe8d3; --muted:#a3b5a6;
+  --good:#7bd389; --bad:#f08a76; --panel:rgba(4,20,14,.6);
+  --display:"Marcellus","Palatino Linotype",Georgia,serif;
+  --ui:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--felt-deep);color:var(--text);font-family:var(--ui);font-size:15px;line-height:1.4;overflow:hidden}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.app{height:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:8px;padding-block:10px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand{min-width:0}
+h1{font-family:var(--display);font-weight:400;font-size:1.4rem;letter-spacing:.04em;margin:0;color:var(--gold);line-height:1.1;white-space:nowrap}
+.sub{font-size:.66rem;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-actions{display:flex;gap:7px;align-items:center;flex-shrink:0}
+.pill{background:transparent;border:1px solid var(--gold-dim);color:var(--text);border-radius:999px;padding:7px 11px;font-weight:700;font-size:.8rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill[aria-pressed="true"]{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+.gear{width:36px;height:36px;border-radius:50%;background:transparent;border:1px solid var(--gold-dim);font-size:1rem;line-height:1;flex-shrink:0}
+.gear.txt{font-size:.72rem;font-weight:800;letter-spacing:.04em}
+.gear[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+.statline{font-size:.74rem;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.scene{flex:1;min-height:0;position:relative;overflow:hidden;border-radius:22px 22px 48px 48px;--cw:56px;--cs:30px;--mv:300ms;--cmv:430ms;
+  background:radial-gradient(70% 45% at 50% 0%,rgba(255,236,180,.2),transparent 75%),radial-gradient(120% 100% at 50% 25%,var(--felt-hi),var(--felt) 55%,var(--felt-deep));
+  box-shadow:inset 0 0 0 2px var(--gold-dim),inset 0 0 0 9px var(--wood),inset 0 0 0 10px rgba(0,0,0,.55),inset 0 16px 60px rgba(0,0,0,.4)}
+.layer{position:absolute;inset:0;pointer-events:none}
+#spots{z-index:1}#cardsL{z-index:2}#chipsL{z-index:3}#labels{z-index:4}#ticks{z-index:5}#hits{z-index:5}.bank{z-index:5}.banner{z-index:6}.toast{z-index:7}
+.tray{position:absolute;left:50%;top:13px;transform:translateX(-50%);width:min(44%,200px);height:24px;border-radius:8px;background:#15130f;
+  box-shadow:0 0 0 1px var(--gold-dim),inset 0 2px 6px #000;display:flex;gap:3px;padding:4px}
+.tray i{flex:1;border-radius:3px;background:repeating-linear-gradient(90deg,var(--cc) 0 3px,var(--ce) 3px 4px)}
+.shoe,.disc{position:absolute;top:16px;width:calc(var(--cw)*.72);height:calc(var(--cw)*1.008);border-radius:6px}
+.shoe{right:22px;background:#15130f;box-shadow:0 0 0 3px #15130f,0 0 0 4px var(--gold-dim),0 6px 12px rgba(0,0,0,.5)}
+.disc{left:22px;border:1.5px dashed rgba(216,178,92,.4)}
+.pile{position:absolute;inset:2px;border-radius:4px;background:repeating-linear-gradient(45deg,var(--card-back) 0 4px,#8f2c38 4px 8px);border:2px solid var(--cream)}
+.shoemeter{position:absolute;left:-3px;right:-3px;top:calc(100% + 9px);height:4px;border-radius:2px;background:rgba(0,0,0,.45)}
+.shoemeter b{position:absolute;inset:0 auto 0 0;border-radius:2px;background:var(--cream)}
+.shoemeter u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--bad)}
+.shoetxt{position:absolute;right:14px;top:calc(16px + var(--cw)*1.008 + 17px);font-size:.62rem;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.shoetxt.out{color:var(--bad);font-weight:700}
+.felt-print{position:absolute;left:50%;transform:translate(-50%,-50%);width:70%;text-align:center;font-family:var(--display);font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);opacity:.5;text-wrap:balance}
+
+.card{position:absolute;left:0;top:0;width:var(--cw);height:calc(var(--cw)*1.4);margin:calc(var(--cw)*-.7) 0 0 calc(var(--cw)*-.5);
+  transition:transform var(--cmv) cubic-bezier(.2,.75,.25,1),filter .25s;perspective:500px;will-change:transform}
+.flip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform calc(var(--cmv)*.6) ease-out}
+.card.up .flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:calc(var(--cw)*.11);backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 1px 0 rgba(0,0,0,.25),0 5px 10px rgba(0,0,0,.35)}
+.back{background:repeating-linear-gradient(45deg,var(--card-back) 0 4px,#8f2c38 4px 8px);border:calc(var(--cw)*.06) solid var(--cream)}
+.front{background:var(--cream);color:var(--ink);transform:rotateY(180deg);border:1px solid #d9cfb4}
+.card.red .front{color:var(--card-red)}
+.front b{position:absolute;top:4%;left:9%;font-family:var(--display);font-weight:400;font-size:calc(var(--cw)*.34);line-height:1}
+.front i{position:absolute;right:10%;bottom:6%;font-style:normal;font-size:calc(var(--cw)*.5);line-height:1}
+.card.dim{filter:brightness(.55) saturate(.7)}
+.card.glow .front{animation:glow 1.2s ease-out}
+@keyframes glow{0%,100%{box-shadow:0 5px 10px rgba(0,0,0,.35)}35%{box-shadow:0 0 0 3px var(--gold),0 0 26px 8px rgba(216,178,92,.85)}}
+
+.c500{--cc:#6a3fa0;--ce:#472a6d}.c100{--cc:#1d1b17;--ce:#000}.c25{--cc:#2f8f5b;--ce:#1e5f3c}.c5{--cc:#b8362c;--ce:#7d241d}
+.c2_5{--cc:#cf6f97;--ce:#93486a}.c1{--cc:#d9d2bd;--ce:#9d967f}.c0_5{--cc:#6f8494;--ce:#495a67}
+.chip{position:absolute;left:0;top:0;width:var(--cs);height:var(--cs);margin:calc(var(--cs)/-2) 0 0 calc(var(--cs)/-2);border-radius:50%;font-style:normal;
+  background:radial-gradient(circle,var(--cc) 0 56%,transparent 57%),repeating-conic-gradient(var(--cream) 0 15deg,var(--cc) 15deg 45deg);
+  box-shadow:0 2.5px 0 var(--ce),0 4px 4px rgba(0,0,0,.45)}
+.chip::after{content:attr(data-l);position:absolute;inset:17%;border-radius:50%;border:1px dashed rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;font:800 calc(var(--cs)*.3)/1 var(--ui);color:#fff}
+.chip.c1::after{color:var(--ink);border-color:rgba(0,0,0,.4)}
+.chip.pop{animation:pop .3s ease-out}
+@keyframes pop{0%{scale:.5;opacity:.3}65%{scale:1.14}100%{scale:1}}
+.chip.fly{will-change:transform}
+
+.lb{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-variant-numeric:tabular-nums}
+.lb.tot{background:rgba(0,0,0,.5);border-radius:999px;padding:2px 9px;font-size:.76rem;font-weight:700}
+.lb.tot.on{background:var(--gold);color:var(--ink)}
+.lb.bot{font-size:.6rem;color:var(--muted);letter-spacing:.04em}
+.lb.res{font-size:.8rem;font-weight:800;border-radius:999px;padding:3px 10px;box-shadow:0 2px 8px rgba(0,0,0,.5);color:var(--ink)}
+.res.win{background:var(--good)}.res.lose{background:var(--bad)}.res.push{background:var(--cream)}
+.lb.amt{font-size:.72rem;font-weight:800;color:var(--cream);text-shadow:0 1px 2px #000}
+.spot{position:absolute;width:calc(var(--cs) + 14px);height:calc(var(--cs) + 14px);margin:calc(var(--cs)/-2 - 7px) 0 0 calc(var(--cs)/-2 - 7px);border-radius:50%;border:2px solid rgba(216,178,92,.45);box-shadow:inset 0 0 12px rgba(0,0,0,.3)}
+.actv{position:absolute;transform:translate(-50%,-50%);border-radius:12px;border:1.5px solid var(--gold);background:rgba(216,178,92,.1)}
+.hit{position:absolute;pointer-events:auto;background:transparent;border-radius:10px;transform:translate(-50%,-50%)}
+.hit:disabled{pointer-events:none}
+.bank{position:absolute;transform:translate(0,-50%);background:rgba(0,0,0,.45);border:1px solid var(--gold-dim);border-radius:999px;padding:3px 11px;font-size:.86rem;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bank.up{animation:bankup .6s}.bank.down{animation:bankdown .6s}
+@keyframes bankup{30%{background:var(--good);color:var(--ink);scale:1.14}}
+@keyframes bankdown{30%{background:var(--bad);color:var(--ink);scale:.93}}
+.banner{position:absolute;left:50%;transform:translate(-50%,-50%);text-align:center;background:rgba(3,14,10,.82);border:1px solid var(--gold-dim);border-radius:16px;padding:6px 18px;max-width:88%;animation:rise .25s ease-out}
+.banner .m{font-family:var(--display);font-size:1.4rem;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
+.banner .s{font-size:.72rem;color:var(--muted)}
+.banner.win .m{color:var(--good)}.banner.lose .m{color:var(--bad)}.banner.push .m{color:var(--cream)}
+@keyframes rise{from{opacity:0;scale:.9}}
+.toast{position:absolute;left:50%;transform:translate(-50%,-50%);background:rgba(3,14,10,.85);border-radius:12px;padding:7px 14px;font-size:.84rem;color:var(--gold);text-align:center;max-width:80%}
+
+.fb{flex-shrink:0;position:relative;background:var(--panel);border-radius:14px;padding:8px 36px 8px 14px;height:78px;overflow:hidden;cursor:pointer}
+.fb.open{height:158px;overflow-y:auto}
+.fb:not(.open)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16px;background:linear-gradient(transparent,#06150f)}
+.fb p{margin:0}
+#fbMore{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;background:transparent;color:var(--muted);font-size:.8rem}
+.fb.open #fbMore{transform:rotate(180deg)}
+.fb-head{display:flex;align-items:center;gap:8px;font-weight:800;font-size:.98rem}
+.mark{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.74rem;color:var(--ink);flex-shrink:0}
+.mark.ok{background:var(--good)}.mark.no{background:var(--bad)}
+.why{font-size:.88rem;margin-top:2px}
+.cost{font-size:.84rem;color:var(--bad)}
+.note{font-size:.82rem;color:var(--gold)}
+.hint{font-size:.86rem;color:var(--muted)}
+
+.tick{position:absolute;transform:translate(-50%,-50%);font-weight:800;font-size:.92rem;padding:2px 8px;border-radius:999px;background:rgba(3,14,10,.9);box-shadow:0 2px 6px rgba(0,0,0,.5);font-variant-numeric:tabular-nums;animation:tick 1.4s ease-out forwards}
+.tick.p{color:var(--good)}.tick.m{color:var(--bad)}.tick.z{color:var(--cream)}
+@keyframes tick{0%{opacity:0;translate:0 6px}12%{opacity:1;translate:0 0}70%{opacity:1}100%{opacity:0;translate:0 -14px}}
+.pace{display:flex;align-items:center;gap:10px;flex:1;max-width:60%}
+.pace input{flex:1;min-width:0;accent-color:var(--gold)}
+.pace b{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+.rowbtn{display:flex;gap:8px}
+.rowbtn .act{flex:1;height:46px;font-size:.86rem}
+.act.ghost{background:transparent;color:var(--text);border:1px solid var(--gold-dim)}
+.controls{flex-shrink:0}
+.row4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rowDeal{display:flex;gap:8px;align-items:center}
+.act{height:56px;border-radius:14px;background:var(--cream);color:var(--ink);font-weight:800;font-size:.98rem;letter-spacing:.01em;padding:0 4px}
+.act.money{background:var(--gold)}
+.act:disabled{opacity:.28;cursor:default}
+.act:not(:disabled):active{transform:translateY(1px)}
+.chipbtn{width:48px;height:48px;border-radius:50%;flex-shrink:0;color:#fff;font-weight:800;font-size:.86rem;font-variant-numeric:tabular-nums;
+  background:radial-gradient(circle,var(--cc) 0 58%,transparent 59%),repeating-conic-gradient(var(--cream) 0 15deg,var(--cc) 15deg 45deg);box-shadow:0 3px 0 var(--ce),0 5px 6px rgba(0,0,0,.5)}
+.chipbtn:disabled{opacity:.3;cursor:default}
+.chipbtn:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px 0 var(--ce)}
+#dealBtn{flex:1;min-width:0}
+
+.wrap{position:fixed;inset:0;z-index:20;background:rgba(2,10,7,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+.sheet{width:100%;max-width:420px;max-height:100%;overflow-y:auto;background:var(--felt-deep);border:1px solid var(--gold-dim);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.sheet h2{font-family:var(--display);font-weight:400;color:var(--gold);font-size:1.25rem;margin:0;text-wrap:balance}
+.sheet p{margin:0}
+.qval{font-family:var(--display);font-size:3rem;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1}
+.qsteps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.qsteps button{height:48px;border-radius:12px;background:transparent;border:1px solid var(--gold-dim);font-weight:800;font-variant-numeric:tabular-nums}
+.set{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.set label{font-size:.9rem}
+.set select{background:#0d2f23;border:1px solid var(--gold-dim);border-radius:10px;padding:8px 10px;max-width:55%}
+.rules{font-size:.8rem;color:var(--muted)}
+.link{background:transparent;color:var(--gold);text-decoration:underline;padding:6px 0;align-self:flex-start;font-size:.85rem}
+@media (max-height:640px){.fb{height:62px}.act{height:50px}h1{font-size:1.2rem}}
+@media (prefers-reduced-motion:reduce){.card.glow .front,.bank.up,.bank.down,.chip.pop,.banner{animation:none}}
+</style>
+
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <h1>Cut Card</h1>
+      <div class="sub" data-i="sub"></div>
+    </div>
+    <div class="top-actions">
+      <button id="installBtn" class="pill" hidden></button>
+      <button id="countBtn" class="pill" aria-pressed="false"></button>
+      <button id="langBtn" class="gear txt" aria-label="Taal / Language"></button>
+      <button id="sndBtn" class="gear" aria-pressed="true" aria-label="Geluid / Sound">&#9834;</button>
+      <button id="setBtn" class="gear" aria-label="Instellingen / Settings">&#9881;&#xFE0E;</button>
+    </div>
+  </header>
+  <div class="statline" id="statTxt"></div>
+
+  <main class="scene" id="scene">
+    <div class="tray"><i class="c5"></i><i class="c25"></i><i class="c100"></i><i class="c500"></i><i class="c2_5"></i></div>
+    <div class="disc"><div class="pile" id="discPile"></div></div>
+    <div class="shoe"><div class="pile"></div><div class="shoemeter"><b id="shoeFill"></b><u id="shoeCut"></u></div></div>
+    <div class="shoetxt" id="shoeTxt"></div>
+    <div class="felt-print" id="feltPrint"></div>
+    <div class="layer" id="spots"></div>
+    <div class="layer" id="cardsL"></div>
+    <div class="layer" id="chipsL"><div id="chipsS"></div></div>
+    <div class="layer" id="labels"></div>
+    <div class="layer" id="ticks"></div>
+    <div class="layer" id="hits">
+      <button class="hit" id="spotBtn"></button>
+      <button class="hit bankhit" data-v="100"></button>
+      <button class="hit bankhit" data-v="25"></button>
+      <button class="hit bankhit" data-v="5"></button>
+    </div>
+    <div class="bank" id="bank"></div>
+    <div class="banner" id="banner" hidden><div class="m" id="banMain"></div><div class="s" id="banSub"></div></div>
+    <div class="toast" id="toast" hidden></div>
+  </main>
+
+  <section class="fb" id="fb" aria-live="polite">
+    <div id="fbBody"></div>
+    <button id="fbMore" aria-label="Meer / More">&#9660;</button>
+  </section>
+
+  <footer class="controls">
+    <div class="row4" id="actRow" hidden>
+      <button class="act" id="bH" disabled></button>
+      <button class="act" id="bS" disabled></button>
+      <button class="act money" id="bD" disabled></button>
+      <button class="act money" id="bP" disabled></button>
+    </div>
+    <div class="row2" id="insRow" hidden>
+      <button class="act" id="bN" data-i="insNo"></button>
+      <button class="act money" id="bY" data-i="insYes"></button>
+    </div>
+    <div class="rowDeal" id="dealRow">
+      <button class="chipbtn c5" data-v="5">5</button>
+      <button class="chipbtn c25" data-v="25">25</button>
+      <button class="chipbtn c100" data-v="100">100</button>
+      <button class="gear" id="betClear">&#10005;</button>
+      <button class="act money" id="dealBtn"></button>
+    </div>
+  </footer>
+</div>
+
+<div class="wrap" id="quiz" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="qTitle">
+    <h2 id="qTitle"></h2>
+    <div id="qAsk">
+      <p data-i="qAsk"></p>
+      <div class="qval" id="qVal">0</div>
+      <div class="qsteps">
+        <button data-d="-5">&minus;5</button><button data-d="-1">&minus;1</button><button data-d="1">+1</button><button data-d="5">+5</button>
+      </div>
+      <button class="act money" id="qCheck" style="width:100%;margin-top:12px" data-i="qCheck"></button>
+    </div>
+    <div id="qRes" hidden></div>
+    <button class="act" id="qCont" hidden data-i="qCont"></button>
+  </div>
+</div>
+
+<div class="wrap" id="settings" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="sTitle">
+    <h2 id="sTitle" data-i="sTitle"></h2>
+    <div class="set"><label for="sDecks" data-i="lDecks"></label><select id="sDecks"><option value="4">4</option><option value="6">6</option><option value="8">8</option></select></div>
+    <div class="set"><label for="sPen" data-i="lPen"></label><select id="sPen"><option value="50" data-i="p50"></option><option value="65" data-i="p65"></option><option value="75" data-i="p75"></option><option value="85" data-i="p85"></option></select></div>
+    <div class="set"><label for="sBots" data-i="lBots"></label><select id="sBots"><option value="0" data-i="none"></option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+    <div class="set"><label for="sQuiz" data-i="lQuiz"></label><select id="sQuiz"><option value="0" data-i="off"></option><option value="3" data-i="q3"></option><option value="5" data-i="q5"></option><option value="10" data-i="q10"></option></select></div>
+    <div class="set"><label for="sIns" data-i="lIns"></label><select id="sIns"><option value="1" data-i="yes"></option><option value="0" data-i="no"></option></select></div>
+    <div class="set"><label for="sPay" data-i="lPay"></label><select id="sPay"><option value="1.5" data-i="pay32"></option><option value="1.2" data-i="pay65"></option></select></div>
+    <div class="set"><label for="sPace" data-i="lPace"></label><span class="pace"><input type="range" id="sPace" min="0.2" max="1.5" step="0.1" value="1.1"><b id="paceTxt"></b></span></div>
+    <div class="set"><label for="sRec" data-i="lRec"></label><select id="sRec"><option value="1" data-i="on"></option><option value="0" data-i="off"></option></select></div>
+    <div class="rowbtn"><button class="act money" id="recExport"></button><button class="act ghost" id="recClear"></button></div>
+    <p class="rules" id="recTxt"></p>
+    <p class="rules" data-i="rules1"></p>
+    <p class="rules" data-i="rules2"></p>
+    <p class="rules" data-i="rules3"></p>
+    <p class="rules" data-i="rules4"></p>
+    <p class="rules" id="syncTxt"></p>
+    <button class="link" id="sReset" data-i="reset"></button>
+    <button class="act" id="sClose" data-i="done"></button>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+const DATA = {"T":{"2":{"H4":[-0.2926,-0.1147,null],"H5":[-0.2926,-0.1281,null],"H6":[-0.2926,-0.141,null],"H7":[-0.2926,-0.1096,null],"H8":[-0.2926,-0.0224,null],"H9":[-0.2926,0.0738,0.0628],"H10":[-0.2926,0.1837,0.3617],"H11":[-0.2926,0.24,0.4739],"H12":[-0.2926,-0.2533,null],"H13":[-0.2926,-0.3079,null],"H14":[-0.2926,-0.3625,null],"H15":[-0.2926,-0.4176,null],"H16":[-0.2926,-0.473,null],"H17":[-0.153,-0.5393,null],"H18":[0.1212,-0.6266,null],"H19":[0.3856,-0.7343,null],"H20":[0.6396,-0.8548,null],"H21":[0.8819,null,null],"S12":[-0.2926,0.0817,null],"S13":[-0.2926,0.0466,null],"S14":[-0.2926,0.0223,null],"S15":[-0.2926,-0.0003,null],"S16":[-0.2926,-0.0216,null],"S17":[-0.153,-0.0018,null],"S18":[0.1212,0.0608,null],"S19":[0.3856,0.1213,null],"S20":[0.6396,0.1837,null],"S21":[0.8819,null,null]},"3":{"H4":[-0.2518,-0.0823,null],"H5":[-0.2518,-0.0953,null],"H6":[-0.2518,-0.1076,null],"H7":[-0.2518,-0.0771,null],"H8":[-0.2518,0.0074,null],"H9":[-0.2518,0.1023,0.1226],"H10":[-0.2518,0.2074,0.412],"H11":[-0.2518,0.2619,0.521],"H12":[-0.2518,-0.2336,null],"H13":[-0.2518,-0.2914,null],"H14":[-0.2518,-0.3496,null],"H15":[-0.2518,-0.4082,null],"H16":[-0.2518,-0.4667,null],"H17":[-0.1172,-0.5356,null],"H18":[0.1478,-0.625,null],"H19":[0.4036,-0.7272,null],"H20":[0.6496,-0.8545,null],"H21":[0.8851,null,null],"S12":[-0.2518,0.1033,null],"S13":[-0.2518,0.074,null],"S14":[-0.2518,0.0506,null],"S15":[-0.2518,0.0286,null],"S16":[-0.2518,0.0077,null],"S17":[-0.1172,0.027,null],"S18":[0.1478,0.0876,null],"S19":[0.4036,0.1504,null],"S20":[0.6496,0.2074,null],"S21":[0.8851,null,null]},"4":{"H4":[-0.208,-0.0471,null],"H5":[-0.208,-0.0594,null],"H6":[-0.208,-0.0712,null],"H7":[-0.208,-0.0412,null],"H8":[-0.208,0.0418,null],"H9":[-0.208,0.1316,0.1869],"H10":[-0.208,0.2331,0.4662],"H11":[-0.208,0.2859,0.5718],"H12":[-0.208,-0.2124,null],"H13":[-0.208,-0.2739,null],"H14":[-0.208,-0.3359,null],"H15":[-0.208,-0.3978,null],"H16":[-0.208,-0.4597,null],"H17":[-0.0775,-0.5316,null],"H18":[0.1772,-0.6164,null],"H19":[0.4226,-0.7262,null],"H20":[0.6602,-0.8543,null],"H21":[0.8884,null,null],"S12":[-0.208,0.128,null],"S13":[-0.208,0.1038,null],"S14":[-0.208,0.0811,null],"S15":[-0.208,0.0597,null],"S16":[-0.208,0.0398,null],"S17":[-0.0775,0.0588,null],"S18":[0.1772,0.1213,null],"S19":[0.4226,0.1781,null],"S20":[0.6602,0.2331,null],"S21":[0.8884,null,null]},"5":{"H4":[-0.1635,-0.0092,null],"H5":[-0.1635,-0.0211,null],"H6":[-0.1635,-0.032,null],"H7":[-0.1635,-0.0029,null],"H8":[-0.1635,0.0754,null],"H9":[-0.1635,0.1627,0.2522],"H10":[-0.1635,0.2606,0.5212],"H11":[-0.1635,0.3114,0.6229],"H12":[-0.1635,-0.1915,null],"H13":[-0.1635,-0.2569,null],"H14":[-0.1635,-0.3222,null],"H15":[-0.1635,-0.3875,null],"H16":[-0.1635,-0.4528,null],"H17":[-0.0412,-0.5207,null],"H18":[0.2034,-0.6135,null],"H19":[0.4433,-0.7249,null],"H20":[0.6725,-0.854,null],"H21":[0.892,null,null],"S12":[-0.1635,0.1594,null],"S13":[-0.1635,0.136,null],"S14":[-0.1635,0.1138,null],"S15":[-0.1635,0.0933,null],"S16":[-0.1635,0.0742,null],"S17":[-0.0412,0.0954,null],"S18":[0.2034,0.152,null],"S19":[0.4433,0.2075,null],"S20":[0.6725,0.2606,null],"S21":[0.892,null,null]},"6":{"H4":[-0.1538,0.0105,null],"H5":[-0.1538,-0.0018,null],"H6":[-0.1538,-0.0122,null],"H7":[-0.1538,0.0301,null],"H8":[-0.1538,0.1161,null],"H9":[-0.1538,0.1973,0.3192],"H10":[-0.1538,0.2893,0.5786],"H11":[-0.1538,0.3348,0.6695],"H12":[-0.1538,-0.172,null],"H13":[-0.1538,-0.2379,null],"H14":[-0.1538,-0.3039,null],"H15":[-0.1538,-0.3698,null],"H16":[-0.1538,-0.429,null],"H17":[0.0118,-0.5071,null],"H18":[0.2837,-0.6062,null],"H19":[0.4963,-0.7216,null],"H20":[0.7042,-0.8531,null],"H21":[0.9029,null,null],"S12":[-0.1538,0.1854,null],"S13":[-0.1538,0.1605,null],"S14":[-0.1538,0.1373,null],"S15":[-0.1538,0.1159,null],"S16":[-0.1538,0.0997,null],"S17":[0.0118,0.129,null],"S18":[0.2837,0.192,null],"S19":[0.4963,0.2412,null],"S20":[0.7042,0.2893,null],"S21":[0.9029,null,null]},"7":{"H4":[-0.4768,-0.0907,null],"H5":[-0.4768,-0.1189,null],"H6":[-0.4768,-0.1512,null],"H7":[-0.4768,-0.0684,null],"H8":[-0.4768,0.0834,null],"H9":[-0.4768,0.1734,0.1066],"H10":[-0.4768,0.2578,0.3935],"H11":[-0.4768,0.2915,0.4608],"H12":[-0.4768,-0.2157,null],"H13":[-0.4768,-0.2723,null],"H14":[-0.4768,-0.3249,null],"H15":[-0.4768,-0.3675,null],"H16":[-0.4768,-0.4128,null],"H17":[-0.1074,-0.4817,null],"H18":[0.4,-0.5898,null],"H19":[0.6164,-0.7145,null],"H20":[0.7736,-0.8514,null],"H21":[0.926,null,null],"S12":[-0.4768,0.1629,null],"S13":[-0.4768,0.1191,null],"S14":[-0.4768,0.0755,null],"S15":[-0.4768,0.038,null],"S16":[-0.4768,-0.0039,null],"S17":[-0.1074,0.0545,null],"S18":[0.4,0.1721,null],"S19":[0.6164,0.2224,null],"S20":[0.7736,0.2578,null],"S21":[0.926,null,null]},"8":{"H4":[-0.513,-0.1587,null],"H5":[-0.513,-0.1874,null],"H6":[-0.513,-0.2165,null],"H7":[-0.513,-0.2108,null],"H8":[-0.513,-0.0593,null],"H9":[-0.513,0.0995,-0.0267],"H10":[-0.513,0.198,0.2847],"H11":[-0.513,0.2285,0.3457],"H12":[-0.513,-0.2751,null],"H13":[-0.513,-0.3274,null],"H14":[-0.513,-0.3698,null],"H15":[-0.513,-0.415,null],"H16":[-0.513,-0.4569,null],"H17":[-0.384,-0.5044,null],"H18":[0.1051,-0.5897,null],"H19":[0.594,-0.7127,null],"H20":[0.792,-0.851,null],"H21":[0.9307,null,null],"S12":[-0.513,0.0917,null],"S13":[-0.513,0.0501,null],"S14":[-0.513,0.0145,null],"S15":[-0.513,-0.0259,null],"S16":[-0.513,-0.0656,null],"S17":[-0.384,-0.0726,null],"S18":[0.1051,0.0407,null],"S19":[0.594,0.1537,null],"S20":[0.792,0.198,null],"S21":[0.9307,null,null]},"9":{"H4":[-0.5424,-0.2396,null],"H5":[-0.5424,-0.2655,null],"H6":[-0.5424,-0.2916,null],"H7":[-0.5424,-0.2841,null],"H8":[-0.5424,-0.2098,null],"H9":[-0.5424,-0.0523,-0.3015],"H10":[-0.5424,0.1159,0.1428],"H11":[-0.5424,0.1564,0.2237],"H12":[-0.5424,-0.3438,null],"H13":[-0.5424,-0.385,null],"H14":[-0.5424,-0.4291,null],"H15":[-0.5424,-0.47,null],"H16":[-0.5424,-0.5079,null],"H17":[-0.4219,-0.5526,null],"H18":[-0.184,-0.6155,null],"H19":[0.2854,-0.7147,null],"H20":[0.7578,-0.8504,null],"H21":[0.939,null,null],"S12":[-0.5424,-0.0036,null],"S13":[-0.5424,-0.036,null],"S14":[-0.5424,-0.0735,null],"S15":[-0.5424,-0.1106,null],"S16":[-0.5424,-0.1471,null],"S17":[-0.4219,-0.1482,null],"S18":[-0.184,-0.0998,null],"S19":[0.2854,0.0081,null],"S20":[0.7578,0.1159,null],"S21":[0.939,null,null]},"10":{"H4":[-0.5757,-0.3417,null],"H5":[-0.5757,-0.3641,null],"H6":[-0.5757,-0.3866,null],"H7":[-0.5757,-0.37,null],"H8":[-0.5757,-0.3059,null],"H9":[-0.5757,-0.217,-0.5843],"H10":[-0.5757,-0.0536,-0.1639],"H11":[-0.5757,0.032,0.0073],"H12":[-0.5757,-0.4258,null],"H13":[-0.5757,-0.4669,null],"H14":[-0.5757,-0.5051,null],"H15":[-0.5757,-0.5406,null],"H16":[-0.5757,-0.5735,null],"H17":[-0.4638,-0.6149,null],"H18":[-0.24,-0.6735,null],"H19":[-0.0161,-0.7494,null],"H20":[0.436,-0.8603,null],"H21":[0.8109,null,null],"S12":[-0.5757,-0.1383,null],"S13":[-0.5757,-0.1706,null],"S14":[-0.5757,-0.2026,null],"S15":[-0.5757,-0.2344,null],"S16":[-0.5757,-0.2656,null],"S17":[-0.4638,-0.2566,null],"S18":[-0.24,-0.208,null],"S19":[-0.0161,-0.1569,null],"S20":[0.436,-0.0536,null],"S21":[0.8109,null,null]},"A":{"H4":[-0.7699,-0.4843,null],"H5":[-0.7699,-0.5019,null],"H6":[-0.7699,-0.5196,null],"H7":[-0.7699,-0.524,null],"H8":[-0.7699,-0.4463,null],"H9":[-0.7699,-0.3558,-0.921],"H10":[-0.7699,-0.2543,-0.6314],"H11":[-0.7699,-0.2088,-0.539],"H12":[-0.7699,-0.551,null],"H13":[-0.7699,-0.5831,null],"H14":[-0.7699,-0.6129,null],"H15":[-0.7699,-0.6405,null],"H16":[-0.7699,-0.6664,null],"H17":[-0.6396,-0.695,null],"H18":[-0.3785,-0.7438,null],"H19":[-0.117,-0.8128,null],"H20":[0.1446,-0.9017,null],"H21":[0.329,null,null],"S12":[-0.7699,-0.3229,null],"S13":[-0.7699,-0.3483,null],"S14":[-0.7699,-0.3736,null],"S15":[-0.7699,-0.3986,null],"S16":[-0.7699,-0.4233,null],"S17":[-0.6396,-0.4332,null],"S18":[-0.3785,-0.374,null],"S19":[-0.117,-0.3143,null],"S20":[0.1446,-0.2543,null],"S21":[0.329,null,null]}},"SP":{"2":{"A":0.5921,"2":-0.0838,"3":-0.1364,"4":-0.1658,"5":-0.1927,"6":-0.213,"7":-0.1345,"8":0.0655,"9":0.1916,"10":0.3675},"3":{"A":0.6403,"2":-0.0151,"3":-0.0554,"4":-0.0899,"5":-0.1159,"6":-0.1263,"7":-0.0543,"8":0.1365,"9":0.2595,"10":0.4148},"4":{"A":0.6922,"2":0.0648,"3":0.0355,"4":-0.0055,"5":-0.0306,"6":-0.0316,"7":0.0371,"8":0.2211,"9":0.3274,"10":0.4662},"5":{"A":0.7442,"2":0.1598,"3":0.1313,"4":0.0843,"5":0.0582,"6":0.0668,"7":0.1365,"8":0.3012,"9":0.3998,"10":0.5212},"6":{"A":0.7966,"2":0.2211,"3":0.1897,"4":0.1371,"5":0.1093,"6":0.127,"7":0.226,"8":0.4029,"9":0.4714,"10":0.5786},"7":{"A":0.6056,"2":0.0017,"3":-0.061,"4":-0.1354,"5":-0.1906,"6":-0.2554,"7":-0.055,"8":0.3105,"9":0.373,"10":0.5156},"8":{"A":0.4783,"2":-0.1798,"3":-0.236,"4":-0.286,"5":-0.3433,"6":-0.4015,"7":-0.3902,"8":-0.0324,"9":0.2344,"10":0.3959},"9":{"A":0.342,"2":-0.3699,"3":-0.4136,"4":-0.4647,"5":-0.5165,"6":-0.5685,"7":-0.5537,"8":-0.3891,"9":-0.081,"10":0.2318},"10":{"A":0.0973,"2":-0.5962,"3":-0.6392,"4":-0.6834,"5":-0.7281,"6":-0.7732,"7":-0.74,"8":-0.6117,"9":-0.4339,"10":-0.1073},"A":{"A":-0.5048,"2":-0.9002,"3":-0.9341,"4":-0.9687,"5":-1.0038,"6":-1.0392,"7":-1.0479,"8":-0.8925,"9":-0.7115,"10":-0.5086}},"H77":{"2":-0.2854,"3":-0.2724,"4":-0.2587,"5":-0.245,"6":-0.2267,"7":-0.251,"8":-0.2927,"9":-0.3519,"10":-0.4279,"A":-0.5357},"D":{"2":{"17":0.1395,"18":0.1346,"19":0.1298,"20":0.1242,"21":0.1181,"bust":0.3537},"3":{"17":0.1346,"18":0.1304,"19":0.1254,"20":0.1206,"21":0.1149,"bust":0.3741},"4":{"17":0.1304,"18":0.1243,"19":0.1211,"20":0.1165,"21":0.1116,"bust":0.396},"5":{"17":0.1223,"18":0.1223,"19":0.1177,"20":0.1116,"21":0.108,"bust":0.4183},"6":{"17":0.1656,"19":0.1063,"21":0.0971,"18":0.1063,"20":0.1017,"bust":0.4231},"7":{"18":0.1379,"20":0.0785,"17":0.3694,"19":0.0786,"21":0.074,"bust":0.2616},"8":{"19":0.1287,"21":0.0693,"17":0.1289,"18":0.3602,"20":0.0693,"bust":0.2435},"9":{"20":0.1203,"17":0.1205,"18":0.1173,"19":0.3521,"21":0.061,"bust":0.2288},"10":{"bj":0.0772,"17":0.1119,"18":0.1119,"19":0.1119,"20":0.3402,"21":0.0347,"bust":0.2121},"A":{"17":0.1303,"18":0.1308,"19":0.1308,"20":0.1308,"21":0.0536,"bust":0.115,"bj":0.3087}}};
+const $ = id => document.getElementById(id);
+const RANK = ['','A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const SUIT = ['♠','♥','♦','♣'];
+const val = c => c.r === 1 ? 1 : Math.min(c.r, 10);
+const upKey = c => val(c) === 1 ? 'A' : String(val(c));
+const hilo = c => { const v = val(c); return v >= 2 && v <= 6 ? 1 : (v >= 7 && v <= 9 ? 0 : -1); };
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const T = {speed: 1};
+const sleep = ms => new Promise(r => setTimeout(r, ms * T.speed));
+const pct = x => Math.round(x * 100);
+const sign = (n, s) => n > 0 ? '+' + s : n < 0 ? '−' + s : s;
+
+const cfg = {decks:6, pen:75, bots:0, quiz:5, ins:0, pay:1.5, show:0, pace:1.1, rec:0, sound:1, lang:'nl'};
+const stats = {dec:0, ok:0, qz:0, qok:0, net:0, hands:0, bank:500, refills:0, epoch:1};
+const S = {shoe:[], pos:0, cut:0, needShuffle:false, rc:0, dealer:[], bots:[], me:{hands:[], active:-1}, bet:5, betChips:[5], ins:0, sinceQuiz:0, pending:null, staked:0, log:[]};
+const V = {bank:500, next:0, ins:0, prev:{}, busy:[], ncols:3};
+T.S = S; T.cfg = cfg; T.stats = stats; T.V = V;
+
+/* ---------- language: Dutch is the default ---------- */
+const EN = () => cfg.lang === 'en';
+const tr = (nl, en) => EN() ? en : nl;
+const loc = s => EN() ? String(s) : String(s).replace('.', ',');
+const fmtN = n => loc(Math.round(Math.abs(n) * 100) / 100);
+const fmtU = n => sign(n, fmtN(n));
+const fmtT = n => { const r = Math.round(n * 10) / 10; return sign(r, loc(Math.abs(r).toFixed(1))); };
+const fix1 = x => loc(x.toFixed(1));
+const ACT = {H:['Kaart','Hit'], S:['Passen','Stand'], D:['Dubbelen','Double'], P:['Splitsen','Split']};
+const nm = a => ACT[a][EN() ? 1 : 0];
+const STR = {
+  sub:['Holland Casino','Holland Casino'],
+  insNo:['Niet verzekeren','No insurance'], insYes:['Verzekeren','Insurance'],
+  qAsk:['Wat is de running count?','What is the running count?'], qCheck:['Controleer','Check'], qCont:['Verder','Continue'],
+  sTitle:['Tafelinstellingen','Table settings'],
+  lDecks:['Decks in de slof','Decks in the shoe'], lPen:['Snijkaart na','Cut card after'],
+  p50:['50% van de slof','50% of the shoe'], p65:['65% van de slof','65% of the shoe'], p75:['75% van de slof','75% of the shoe'], p85:['85% van de slof','85% of the shoe'],
+  lBots:['Andere spelers','Other players'], none:['Geen','None'],
+  lQuiz:['Teltest','Count check'], off:['Uit','Off'], q3:['Elke 3 handen','Every 3 hands'], q5:['Elke 5 handen','Every 5 hands'], q10:['Elke 10 handen','Every 10 hands'],
+  lIns:['Verzekering aanbieden','Offer insurance'], yes:['Ja','Yes'], no:['Nee','No'],
+  lPay:['Blackjack betaalt','Blackjack pays'], pay32:['3 tegen 2','3 to 2'], pay65:['6 tegen 5','6 to 5'],
+  lPace:['Seconden per kaart','Seconds per card'], lRec:['Recorder','Recorder'], on:['Aan','On'],
+  rules1:['Regels: de dealer past op soft 17. De dealer krijgt zijn tweede kaart pas na de spelers, dus een blackjack van de dealer kost ook dubbele en gesplitste inzetten. Dubbelen mag alleen op harde 9, 10 of 11, ook na splitsen. Splitsen kan tot 4 handen, gesplitste azen krijgen elk één kaart. Drie zevens in je eerste drie kaarten betalen een bonus van 1 inzet. Na een wijziging van decks of snijkaart begint een nieuwe slof.',
+          'Rules in play: dealer stands on soft 17. No hole card, so a dealer blackjack also takes doubled and split bets. Double only on hard 9, 10 or 11, also after a split. Split up to 4 hands, split aces get one card each. Three 7s in your first three cards pay a bonus of 1 bet. Changes to decks or cut card start a new shoe.'],
+  rules2:['Hi-Lo telling: 2 tot en met 6 tellen +1, 7 tot en met 9 tellen 0, tienen en azen tellen −1. De true count is de running count gedeeld door het aantal resterende decks.',
+          'Hi-Lo count: 2 to 6 count +1, 7 to 9 count 0, tens and aces count −1. True count is the running count divided by the decks left.'],
+  rules3:['Inzetten lopen van 5 tot 500. Tik op een fiche om in te zetten en tik op je inzet om het laatste fiche terug te nemen. Een lege bank kun je aanvullen tot 500, en elke aanvulling telt mee in je resultaten.',
+          'Bets run from 5 to 500. Tap a chip to bet and tap your bet to take the last chip back. An empty bank can be refilled to 500, and every refill is counted in your results.'],
+  rules4:['Als app gebruiken: open de trainer op je computer in de Claude desktop app en kies Installeer als app. Op je telefoon open je hem in Chrome, tik je op de drie puntjes en kies je Toevoegen aan startscherm.',
+          'Use it as an app: on your computer, open the trainer in the Claude desktop app and choose Install as app. On your phone, open it in Chrome, tap the three dots and choose Add to Home screen.'],
+  reset:['Reset mijn statistieken en bank','Reset my stats and bank'], done:['Klaar','Done']
+};
+function applyLang(){
+  const k = EN() ? 1 : 0;
+  try { document.documentElement.lang = EN() ? 'en' : 'nl'; } catch (e) {}
+  document.querySelectorAll('[data-i]').forEach(el => { el.textContent = STR[el.dataset.i][k]; });
+  for (const a of 'HSDP') $('b' + a).textContent = nm(a);
+  $('langBtn').textContent = EN() ? 'EN' : 'NL';
+  $('betClear').setAttribute('aria-label', tr('Inzet wissen', 'Clear the bet'));
+  $('spotBtn').setAttribute('aria-label', tr('Laatste fiche terugnemen', 'Take the last chip back'));
+  document.querySelectorAll('.bankhit, .chipbtn').forEach(b => b.setAttribute('aria-label', tr('Zet ' + b.dataset.v + ' in', 'Add ' + b.dataset.v + ' to the bet')));
+}
+
+const r2 = x => Math.round(x * 100) / 100;
+const L = {updated:0};
+function load(){ try { const a = JSON.parse(localStorage.getItem('cutcard2') || 'null'); if (a) { Object.assign(cfg, a.cfg || {}); Object.assign(stats, a.stats || {}); if (a.bet >= 5) S.bet = a.bet; L.updated = a.updated || 0; } } catch (e) {} }
+function save(){ L.updated = Date.now(); try { localStorage.setItem('cutcard2', JSON.stringify({cfg, stats, bet: S.bet, updated: L.updated})); } catch (e) {} }
+
+/* ---------- saved results: one document per hand, readable by the owner only ---------- */
+const R = {db:null, ok:null, q:Promise.resolve()};
+T.R = R;
+const dbReady = (async () => { try { const cl = window.claude; R.db = cl && cl.use ? await cl.use('db') : null; } catch (e) { R.db = null; } if (!R.db) R.ok = false; setSync(); return R.db; })();
+function setSync(){ const el = $('syncTxt'); if (!el) return; el.textContent = R.db ? (R.ok === false ? tr('Resultaten: de laatste keer opslaan is niet gelukt. De volgende hand probeert het opnieuw.', 'Results: the last save did not go through. The next hand tries again.') : tr('Resultaten: online opgeslagen en gedeeld tussen je apparaten.', 'Results: saved online and shared between your devices.')) : (R.ok === false ? tr('Resultaten: alleen op dit apparaat opgeslagen.', 'Results: stored on this device only.') : tr('Resultaten: verbinden.', 'Results: connecting.')); }
+function push(fn){
+  R.q = R.q.then(async () => {
+    const db = await dbReady; if (!db) return;
+    try { await fn(db); R.ok = true; }
+    catch (e) {
+      if (e && e.code === 'unavailable') { await new Promise(r => setTimeout(r, 700 + Math.random() * 900)); try { await fn(db); R.ok = true; } catch (e2) { R.ok = false; } }
+      else R.ok = false;
+    }
+    setSync();
+  });
+}
+const newId = () => Date.now().toString(36) + '-' + rnd(1679616).toString(36);
+function pushState(){ const body = JSON.parse(JSON.stringify({stats, cfg, bet: S.bet, updated: L.updated})); push(db => db.doc('state/main').set(body)); }
+function adopt(d){
+  Object.assign(stats, d.stats || {}); Object.assign(cfg, d.cfg || {}); if (d.bet >= 5) S.bet = d.bet;
+  stats.bank = r2(stats.bank - S.staked); L.updated = d.updated;
+  for (const id in SEL) $(id).value = String(cfg[SEL[id]]);
+  if (S.shoe.length !== cfg.decks * 52 || S.cut !== Math.round(S.shoe.length * cfg.pen / 100)) { if (S.pos === 0) newShoe(); else S.needShuffle = true; }
+  try { localStorage.setItem('cutcard2', JSON.stringify({cfg, stats, bet: S.bet, updated: L.updated})); } catch (e) {}
+  applyCfg(); syncVisual(); renderControls(); layout();
+}
+async function pull(){
+  const db = await dbReady; if (!db) return;
+  try { const s = await db.doc('state/main').get(); if (s.exists) { const d = JSON.parse(JSON.stringify(s.data())); if ((d.updated || 0) > L.updated) adopt(d); } R.ok = true; } catch (e) { R.ok = false; }
+  setSync();
+}
+
+/* ---------- shoe ---------- */
+function rnd(n){ const lim = Math.floor(4294967296 / n) * n, b = new Uint32Array(1); do { crypto.getRandomValues(b); } while (b[0] >= lim); return b[0] % n; }
+function newShoe(){
+  const a = [];
+  for (let d = 0; d < cfg.decks; d++) for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) a.push({r, s});
+  for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  S.shoe = a; S.pos = 0; S.rc = 0; S.cut = Math.round(a.length * cfg.pen / 100); S.needShuffle = false; S.sinceQuiz = 0;
+}
+function draw(){
+  if (S.pos >= S.shoe.length) newShoe();
+  const c = S.shoe[S.pos++]; S.rc += hilo(c);
+  if (S.pos >= S.cut) S.needShuffle = true;
+  return c;
+}
+const decksLeft = () => (S.shoe.length - S.pos) / 52;
+const trueCount = () => S.rc / Math.max(decksLeft(), 0.25);
+
+/* ---------- hands ---------- */
+const mk = bet => ({cards:[], bet, done:false, bust:false, split:false, splitAces:false, bonus:0, res:null});
+function info(cards){ let h = 0, ace = false; for (const c of cards) { const v = val(c); h += v; if (v === 1) ace = true; } const soft = ace && h + 10 <= 21; return {soft, total: soft ? h + 10 : h}; }
+const isBJ = h => !h.split && h.cards.length === 2 && info(h.cards).total === 21;
+function legal(seat, h){
+  const inf = info(h.cards), two = h.cards.length === 2;
+  const pair = two && val(h.cards[0]) === val(h.cards[1]) && seat.hands.length < 4;
+  if (h.splitAces) return {H:false, S:true, D:false, P:pair};
+  return {H:true, S:true, D: two && !inf.soft && inf.total >= 9 && inf.total <= 11, P:pair};
+}
+
+/* ---------- strategy: expected values calculated for these exact rules ---------- */
+function evaluate(h, lg, up){
+  const u = upKey(up), inf = info(h.cards), row = DATA.T[u][(inf.soft ? 'S' : 'H') + inf.total], opts = {};
+  if (lg.S) opts.S = row[0];
+  if (lg.H && row[1] != null) opts.H = row[1];
+  if (lg.D && row[2] != null) opts.D = row[2];
+  let pv = 0;
+  if (lg.P) { pv = val(h.cards[0]); opts.P = DATA.SP[u][pv === 1 ? 'A' : String(pv)]; if (pv === 7 && !h.split && lg.H) opts.H = DATA.H77[u]; }
+  let best = null; for (const k in opts) if (best === null || opts[k] > opts[best]) best = k;
+  return {u, inf, opts, best, pv};
+}
+T.evaluate = evaluate; T.legal = legal;
+
+function why(ev, lg, h){
+  const u = ev.u, up = u === 'A' ? 11 : +u, t = ev.inf.total, b = ev.best, D = DATA.D[u];
+  const U = u === 'A' ? tr('een aas', 'an ace') : u === '10' ? tr('een tien', 'a ten') : tr('een ' + u, (u === '8' ? 'an ' : 'a ') + u);
+  const bust = pct(D.bust), bj = D.bj ? pct(D.bj) : 0;
+  if (h.splitAces) return b === 'P'
+    ? tr('Weer twee azen. Splits opnieuw: elke aas is een nieuwe start op 11.', 'Another pair of aces. Split again: each ace is a fresh start at 11.')
+    : tr('Houd de soft 12. Nog een keer splitsen kost hier meer dan het oplevert.', 'Keep the soft 12. Another split would cost more than it earns here.');
+  if (lg.P) {
+    const v = ev.pv, tt = 2 * v;
+    const P = {
+      1:{P:tr('Elke aas begint een nieuwe hand op 11, en 4 van de 13 kaarten maken er 21 van. Samen zijn ze maar een soft 12.', 'Each ace starts a new hand at 11, and 4 of 13 cards turn it into 21. Kept together they are only a soft 12.'),
+         H:tr(`De dealer krijgt zijn tweede kaart pas na jou. Met een aas heeft hij ${bj}% kans op blackjack, en dan ben je beide inzetten kwijt. Speel het als soft 12 en neem een kaart.`, `No hole card: with an ace the dealer has a ${bj}% chance of blackjack, and that would take both bets. Keep it as soft 12 and hit.`)},
+      10:{S:tr('20 verslaat alles behalve 21. Splitsen ruilt één sterke hand in voor twee gewone.', '20 beats everything except 21. Splitting swaps one strong hand for two ordinary ones.')},
+      9:{P:tr(`18 is tegen ${U} maar een gemiddelde hand. Twee handen die op 9 beginnen leveren meer op.`, `18 is only an average hand against ${U}. Two hands that start on 9 earn more.`),
+         S: up === 7 ? tr(`Met een 7 eindigt de dealer in ongeveer ${pct(D['17'])}% van de gevallen op precies 17, en jouw 18 wint daarvan. Passen.`, `With a 7 the dealer lands on exactly 17 about ${pct(D['17'])}% of the time, and your 18 beats that. Stand.`)
+                     : tr(`De dealer krijgt zijn tweede kaart pas na jou: een blackjack (${bj}% met ${U}) kost dan beide inzetten. Houd de 18 en pas.`, `No hole card: a dealer blackjack (${bj}% with ${U}) would take both bets. Keep the 18 and stand.`)},
+      8:{P:tr(`16 is het slechtste totaal dat je kunt hebben. Twee handen die op 8 beginnen doen het beter tegen ${U}.`, `16 is the worst total you can hold. Two hands that start on 8 do better against ${U}.`),
+         H:tr(`Elders splits je achten altijd. Hier krijgt de dealer zijn tweede kaart pas na jou, dus een blackjack (${bj}% met ${U}) kost beide inzetten. Speel het als 16 en neem een kaart.`, `Elsewhere you always split 8s. Here there is no hole card, so a dealer blackjack (${bj}% with ${U}) takes both bets. Play it as 16 and hit.`)},
+      7:{P:tr(`14 is een zwak totaal. Twee handen die op 7 beginnen doen het beter tegen ${U}.`, `14 is a poor total. Two hands that start on 7 do better against ${U}.`),
+         H:tr(`Tegen ${U} staan beide zevens achter, dus splitsen zet alleen meer geld op het spel. Neem een kaart op 14. Een derde 7 levert ook de 7 7 7 bonus op.`, `Against ${U} both 7s would be underdogs, so splitting only puts more money at risk. Hit the 14. A third 7 also pays the 7 7 7 bonus.`)},
+      6:{P:tr(`12 is een lastig totaal, en de dealer koopt zich met ${U} in ${bust}% van de gevallen dood. Twee handen die op 6 beginnen profiteren daar beter van.`, `12 is awkward, and the dealer busts ${bust}% of the time with ${U}. Two hands that start on 6 take better advantage of that.`),
+         H:tr(`Twee handen die op 6 beginnen verliezen tegen ${U} meer dan één hand van 12. Neem een kaart.`, `Two hands that start on 6 lose more than one hand of 12 against ${U}. Hit.`)},
+      5:{D:tr(`Splits nooit vijven. Samen zijn ze 10, een sterk totaal om te dubbelen, en ${U} is daar geen bedreiging voor. Dubbelen.`, `Never split 5s. Together they make 10, a strong doubling total, and ${U} is no threat to it. Double.`),
+         H:tr(`Splits nooit vijven. Speel het als 10. Tegen ${U} dubbel je hier niet: de dealer krijgt zijn tweede kaart pas na jou, en een blackjack (${bj}%) kost dan ook de dubbele inzet. Neem een kaart.`, `Never split 5s. Play it as 10. Without a hole card you do not double against ${U}: a dealer blackjack (${bj}%) would take the doubled bet too. Hit.`)},
+      4:{P:tr(`De dealer koopt zich met ${U} in ${bust}% van de gevallen dood, zo ongeveer de zwakste kaart die hij kan hebben. Dan zijn twee handen vanaf 4 meer waard dan één hand van 8.`, `The dealer busts ${bust}% of the time with ${U}, about the weakest card they can show. That makes two hands from 4 worth more than one hand of 8.`),
+         H:tr(`8 is een prima start, en twee losse vieren zijn zwak tegen ${U}. Neem een kaart.`, `8 is a fine start, and two separate 4s are weak against ${U}. Hit.`)}
+    };
+    const low = {P:tr(`${tt} is een zwak totaal. Tegen ${U} doen twee handen die op ${v} beginnen het beter, en je mag ze nog dubbelen op 9, 10 of 11.`, `${tt} is a weak total. Against ${U} two hands that start on ${v} do better, and you may still double them on 9, 10 or 11.`),
+                 H:tr(`Tegen ${U} zet splitsen alleen meer geld achter zwakke kaarten. Neem een kaart op ${tt}.`, `Against ${U} splitting only puts more money behind weak cards. Hit the ${tt}.`)};
+    const txt = (P[v] || low)[b];
+    if (txt) return txt;
+  }
+  if (ev.inf.soft) {
+    if (t <= 17) {
+      const dbl = (t === 17 && up >= 3 && up <= 6) || (t >= 15 && up >= 4 && up <= 6) || (up === 5 || up === 6);
+      return tr(`Een soft hand kan met één kaart niet dood gaan, en soft ${t} wint alleen als de dealer zich dood koopt. Neem een kaart.`, `A soft hand cannot bust with one card, and soft ${t} only wins if the dealer busts. Hit.`)
+        + (dbl ? tr(' Elders zou je hier dubbelen, maar bij Holland Casino mag dat alleen op 9, 10 en 11.', ' Elsewhere you would double here, but Holland Casino only allows doubling on 9, 10 and 11.') : '');
+    }
+    if (t === 18) {
+      if (b === 'S') return up >= 3 && up <= 6
+        ? tr(`Elders zou je soft 18 tegen ${U} dubbelen. Hier mag dubbelen alleen op 9, 10 en 11, dus passen.`, `Elsewhere you would double soft 18 against ${U}. Here doubling is only allowed on 9, 10 and 11, so stand.`)
+        : tr(`18 staat gelijk met of voor op wat de dealer met ${U} meestal maakt. Passen.`, `18 is level with or ahead of what the dealer usually makes with ${U}. Stand.`);
+      return u === 'A'
+        ? tr('Heel nipt. Met een aas eindigt de dealer meestal boven de 18, en een soft hand kan met één kaart niet dood gaan, dus een kaart nemen is net iets beter.', 'Very close call. With an ace the dealer usually ends above 18, and a soft hand cannot bust with one card, so hitting is slightly better.')
+        : tr(`Met ${U} eindigt de dealer meestal op 19 of 20, en dat wint van 18. Een soft hand kan met één kaart niet dood gaan, dus neem een kaart.`, `With ${U} the dealer usually ends on 19 or 20, which beats 18. A soft hand cannot bust with one card, so hit.`);
+    }
+    return tr(`Soft ${t} is al een sterke hand. Passen.`, `Soft ${t} is already a strong hand. Stand.`);
+  }
+  if (t <= 8) return tr(`Op ${t} kun je niet dood gaan, en dubbelen mag alleen op 9, 10 en 11. Neem een kaart.`, `You cannot bust on ${t}, and doubling is only allowed on 9, 10 and 11. Hit.`);
+  if (t <= 11) {
+    if (b === 'D') return t === 9
+      ? tr(`9 is een van de drie totalen waarop je mag dubbelen, en de dealer koopt zich met ${U} in ${bust}% van de gevallen dood. Dubbelen.`, `9 is one of the three totals you may double, and the dealer busts ${bust}% of the time with ${U}. Double.`)
+      : tr(`4 van de 13 kaarten geven je ${t + 10}, en tegen ${U} ben jij de favoriet. Dubbelen.`, `4 of 13 cards give you ${t + 10}, and you are the favourite against ${U}. Double.`);
+    if (!lg.D) return tr(`Dubbelen mag alleen op je eerste twee kaarten. Op ${t} kun je niet dood gaan, dus neem een kaart.`, `You can only double on your first two cards. You cannot bust on ${t}, so hit.`);
+    if (t >= 10) return tr(`De dealer krijgt zijn tweede kaart pas na jou: een blackjack (${bj}% met ${U}) kost dan ook de dubbele inzet. Neem gewoon een kaart.`, `No hole card: a dealer blackjack (${bj}% with ${U}) would take the doubled bet too. Just hit.`);
+    return up === 2
+      ? tr(`Nipt. Met een 2 koopt de dealer zich in ${bust}% van de gevallen dood, net te weinig om een 9 te dubbelen. Neem een kaart.`, `Close call. With a 2 the dealer busts ${bust}% of the time, just too little to double a 9. Hit.`)
+      : tr(`Tegen ${U} is een 9 niet sterk genoeg om te dubbelen. Je kunt niet dood gaan, dus neem een kaart.`, `Against ${U} a 9 is not strong enough to double. You cannot bust, so hit.`);
+  }
+  if (t <= 16) {
+    if (b === 'S') return tr(`De dealer koopt zich met ${U} in ${bust}% van de gevallen dood. Met een kaart op ${t} ga je zelf bij ${t - 8} van de 13 kaarten dood, dus laat de dealer het risico nemen.`, `The dealer busts ${bust}% of the time with ${U}. Hitting ${t} would bust you on ${t - 8} of 13 cards, so let the dealer take the risk.`);
+    if (t === 12 && up <= 3) return tr(`Alleen een tien maakt 12 dood, dat zijn 4 van de 13 kaarten, en met ${U} koopt de dealer zich maar in ${bust}% van de gevallen dood. Te weinig om te passen, dus neem een kaart.`, `Only a ten busts 12, that is 4 of 13 cards, and with ${U} the dealer busts just ${bust}% of the time. Not enough to stand, so hit.`);
+    if (t === 16 && up === 10) return tr(`De nipste keuze van het spel. Passen op 16 wint alleen als de dealer zich dood koopt (${bust}% met een tien), dus een kaart nemen is een fractie beter.`, `The closest call in the game. Standing on 16 only wins when the dealer busts (${bust}% with a ten), so hitting is a fraction better.`);
+    return tr(`Met ${U} koopt de dealer zich maar in ${bust}% van de gevallen dood, en ${t} wint alleen als dat gebeurt. Neem de kaart.`, `With ${U} the dealer busts only ${bust}% of the time, and ${t} wins nothing unless they do. Take the card.`);
+  }
+  return tr((t === 17 && up >= 8 ? `17 staat achter tegen ${U}, maar met een kaart` : `Met een kaart op harde ${t}`) + ` ga je bij ${t - 8} van de 13 kaarten dood. Passen.`,
+            (t === 17 && up >= 8 ? `17 is behind against ${U}, but hitting` : `Hitting hard ${t}`) + ` busts on ${t - 8} of 13 cards. Stand.`);
+}
+
+const DEV = {'H16|10':[1e-9,'als de running count boven 0 staat','when the running count is above 0'], 'H15|10':[4,'bij een true count van +4 of hoger','at a true count of +4 or more'], 'H12|3':[2,'bij een true count van +2 of hoger','at a true count of +2 or more'], 'H12|2':[3,'bij een true count van +3 of hoger','at a true count of +3 or more']};
+function deviation(ev){
+  if (ev.inf.soft || ev.best !== 'H') return null;
+  const d = DEV['H' + ev.inf.total + '|' + ev.u]; if (!d) return null;
+  const on = trueCount() >= d[0];
+  return {act:'S', on, text: tr(`Telnotitie: kaartentellers passen hier ${d[1]}.`, `Count note: card counters stand here ${d[2]}.`) + (on ? tr(' Dat geldt nu.', ' That applies right now.') : '')};
+}
+const head = (ok, txt) => `<div class="fb-head"><span class="mark ${ok ? 'ok' : 'no'}">${ok ? '✓' : '✕'}</span>${txt}</div>`;
+const cost = gap => { const c = gap * 100; return loc(c < 1 ? Math.max(0.1, Math.round(c * 10) / 10) : Math.round(c)) + '%'; };
+
+function grade(a, ev, lg, h){
+  const dv = deviation(ev); let ok = a === ev.best, byCount = false;
+  if (dv && dv.on && a === dv.act) { byCount = !ok; ok = true; }
+  stats.dec++; if (ok) stats.ok++;
+  S.log.push({k: lg.P && !h.splitAces ? 'P' + (ev.pv === 1 ? 'A' : ev.pv) : (ev.inf.soft ? 'S' : 'H') + ev.inf.total, cards: h.cards.map(c => RANK[c.r]).join(' '), up: ev.u, chose: a, best: ev.best, ok, byCount,
+    cost: Math.round((ev.opts[ev.best] - ev.opts[a]) * 1e4) / 1e4, tc: Math.round(trueCount() * 10) / 10, afterSplit: h.split});
+  let html = head(ok, ok ? (byCount ? tr('Goed volgens de telling: ', 'Correct by the count: ') : tr('Goed: ', 'Correct: ')) + nm(a) : tr('Beter: ', 'Better: ') + nm(ev.best));
+  if (!ok) html += `<p class="cost">${tr(`Je koos ${nm(a).toLowerCase()}. Dat kost gemiddeld ongeveer ${cost(ev.opts[ev.best] - ev.opts[a])} van je inzet.`, `You chose ${nm(a).toLowerCase()}. On average that costs about ${cost(ev.opts[ev.best] - ev.opts[a])} of your bet.`)}</p>`;
+  html += `<p class="why">${why(ev, lg, h)}</p>`;
+  if (dv) html += `<p class="note">${dv.text}</p>`;
+  $('fbBody').innerHTML = html; $('fb').scrollTop = 0;
+}
+function gradeIns(a){
+  const p = 16 * cfg.decks / (52 * cfg.decks - 1), on = trueCount() >= 3, took = a === 'Y';
+  const ok = took ? on : true; stats.dec++; if (ok) stats.ok++;
+  S.log.push({k:'INS', cards: S.me.hands[0].cards.map(c => RANK[c.r]).join(' '), up:'A', chose: a, best: on ? 'Y' : 'N', ok, byCount: took && on, cost: took && !on ? Math.round((1 - 3 * p) * 1e4) / 1e4 : 0, tc: Math.round(trueCount() * 10) / 10, afterSplit:false});
+  let html = head(ok, ok ? (took ? tr('Goed volgens de telling: verzekeren', 'Correct by the count: Insurance') : tr('Goed: niet verzekeren', 'Correct: No insurance')) : tr('Beter: niet verzekeren', 'Better: No insurance'));
+  if (!ok) html += `<p class="cost">${tr(`Je nam de verzekering. Dat kost gemiddeld ongeveer ${cost(1 - 3 * p)} van de verzekeringsinzet.`, `You took insurance. On average that costs about ${cost(1 - 3 * p)} of the insurance bet.`)}</p>`;
+  html += `<p class="why">${tr(`In een verse slof is ${loc((p * 100).toFixed(1))}% van de ongeziene kaarten een tien. Verzekeren betaalt 2 tegen 1, dus je hebt meer dan 33,3% nodig om quitte te spelen.`, `In a fresh shoe ${(p * 100).toFixed(1)}% of the unseen cards are tens. Insurance pays 2 to 1, so it needs more than 33.3% to break even.`)}</p>`;
+  html += `<p class="note">${tr('Telnotitie: bij een true count van +3 of hoger wordt verzekeren een goede inzet.', 'Count note: at a true count of +3 or more insurance becomes a good bet.')}${on ? tr(' Dat geldt nu.', ' That applies right now.') : ''}</p>`;
+  $('fbBody').innerHTML = html; $('fb').scrollTop = 0;
+}
+
+/* ---------- sound: starts after the first tap ---------- */
+const A = {ctx:null, armed:false};
+addEventListener('pointerdown', () => { A.armed = true; }, {capture:true, once:true});
+addEventListener('keydown', () => { A.armed = true; }, {capture:true, once:true});
+function actx(){ if (!cfg.sound || !A.armed || T.speed === 0) return null; try { if (!A.ctx) A.ctx = new (window.AudioContext || window.webkitAudioContext)(); if (A.ctx.state === 'suspended') A.ctx.resume(); return A.ctx; } catch (e) { return null; } }
+function noise(dur, freq, q, gain, when){
+  const c = actx(); if (!c) return;
+  const n = Math.max(1, Math.floor(c.sampleRate * dur)), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = gain;
+  s.connect(f); f.connect(g); g.connect(c.destination); s.start(c.currentTime + (when || 0));
+}
+function tone(freq, dur, gain, when, type){
+  const c = actx(); if (!c) return;
+  const o = c.createOscillator(), g = c.createGain(), t0 = c.currentTime + (when || 0);
+  o.type = type || 'sine'; o.frequency.value = freq; g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+  o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+}
+const snd = {
+  chip(){ noise(0.03, 4200, 7, 0.55); noise(0.025, 6100, 9, 0.3, 0.03); },
+  card(){ noise(0.1, 2400, 0.9, 0.2); },
+  win(){ tone(784, 0.16, 0.1); tone(1175, 0.26, 0.1, 0.1); },
+  bj(){ tone(784, 0.14, 0.1); tone(988, 0.14, 0.1, 0.09); tone(1319, 0.34, 0.11, 0.18); },
+  lose(){ tone(140, 0.24, 0.22, 0, 'triangle'); },
+  push(){ tone(520, 0.1, 0.06); }
+};
+
+/* ---------- table geometry ---------- */
+const G = {W:0, H:0, cw:56, ch:78, cs:30, pad:22};
+function measure(){
+  const sc = $('scene'); G.W = sc.clientWidth; G.H = sc.clientHeight;
+  G.cs = Math.round(Math.max(24, Math.min(34, G.W * 0.08)));
+  G.cw = Math.round(Math.max(34, Math.min(G.W * 0.15, (G.H - 250 - 2 * G.cs) / 2.8, 84)));
+  G.ch = Math.round(G.cw * 1.4);
+  sc.style.setProperty('--cw', G.cw + 'px'); sc.style.setProperty('--cs', G.cs + 'px');
+  G.shoe = {x: G.W - G.pad - G.cw * 0.36, y: 16 + G.ch * 0.36};
+  G.disc = {x: G.pad + G.cw * 0.36, y: 16 + G.ch * 0.36};
+  G.tray = {x: G.W / 2, y: 25};
+  G.bank = {x: G.pad + 10 + G.cs / 2, y: G.H - 24 - G.cs / 2};
+  let dealerY = 48 + G.ch / 2, midY = dealerY + G.ch / 2 + 52, playerY = midY + 52 + G.ch / 2;
+  const need = playerY + G.ch / 2 + 22 + G.cs + 20, room = G.bank.y - G.cs / 2 - 34, slack = Math.max(0, room - need);
+  G.dealerY = dealerY + slack * 0.12; G.midY = midY + slack * 0.42; G.playerY = playerY + slack * 0.7;
+  G.betY = G.playerY + G.ch / 2 + 22 + G.cs / 2;
+  $('feltPrint').style.top = G.midY + 'px'; $('banner').style.top = G.midY + 'px'; $('toast').style.top = G.dealerY + 'px';
+}
+const handX = (k, n) => n <= 1 ? G.W / 2 : G.W / 2 + (k - (n - 1) / 2) * Math.min((G.W - 2 * G.pad - 8) / n, G.cw * 2.5);
+const botX = k => { const n = S.bots.length, xs = n === 1 ? [0.2] : n === 2 ? [0.2, 0.8] : [0.17, 0.5, 0.83]; return G.W * xs[k]; };
+const colX = i => G.bank.x + i * (G.cs + 5);
+const CENTER = () => ({x: G.W / 2, y: G.betY});
+const BANKPT = () => ({x: colX(1), y: G.bank.y - 12});
+const TRAY = () => ({x: G.tray.x, y: G.tray.y});
+const spotOf = (k, n) => ({x: handX(k, n), y: G.betY});
+const insPos = () => ({x: handX(0, Math.max(1, S.me.hands.length)) - G.cs * 1.7, y: G.betY});
+function setT(el, x, y, rot, sc){ el.style.transform = `translate(${x}px,${y}px) rotate(${rot}deg) scale(${sc})`; }
+const cardMv = () => Math.round(Math.min(560, Math.max(200, cfg.pace * 620)) * T.speed);
+function setSpeed(x){ T.speed = x != null ? x : RM ? 0.35 : 1; const sc = $('scene'); sc.style.setProperty('--mv', Math.round(300 * T.speed) + 'ms'); sc.style.setProperty('--cmv', cardMv() + 'ms'); }
+T.set = setSpeed;
+
+/* ---------- cards ---------- */
+function mkCardEl(c){
+  const el = document.createElement('div'); el.className = 'card' + (c.s === 1 || c.s === 2 ? ' red' : '');
+  el.innerHTML = `<div class="flip"><div class="face back"></div><div class="face front"><b>${RANK[c.r]}</b><i>${SUIT[c.s]}︎</i></div></div>`;
+  setT(el, G.shoe.x, G.shoe.y, -16, 0.72); el.style.zIndex = 900; $('cardsL').appendChild(el); c.el = el; void el.offsetWidth;
+}
+function putHand(cards, xc, y, maxW, sc, zb, dxf, h){
+  const m = cards.length, w = G.cw * sc, dx = m > 1 ? Math.max(w * 0.14, Math.min(w * dxf, (maxW - w) / (m - 1))) : 0;
+  cards.forEach((c, i) => { if (!c.el) return; c.x = xc + (i - (m - 1) / 2) * dx; c.y = y + (c.side ? w * 0.12 : 0); c.sc = sc; setT(c.el, c.x, c.y, c.side ? 90 : 0, sc); c.el.style.zIndex = zb + i; if (h) c.el.classList.toggle('dim', !!h.bust); });
+  return m > 1 ? w + (m - 1) * dx : w;
+}
+function placeCards(){
+  putHand(S.dealer, G.W / 2, G.dealerY, G.W - 2 * (G.pad + G.cw * 0.72 + 12), 1, 100, 0.46);
+  S.bots.forEach((b, k) => { const x = botX(k), nh = b.hands.length; b.hands.forEach((h, j) => putHand(h.cards, x + (j - (nh - 1) / 2) * G.cw * 0.95, G.midY - 4, G.cw * 1.3, 0.5, 40 + k * 12 + j * 4, 0.4, h)); });
+  const n = S.me.hands.length, sw = n <= 1 ? G.W - 2 * G.pad - G.cw * 1.2 : Math.min((G.W - 2 * G.pad - 8) / n, G.cw * 2.5) - 6;
+  S.me.hands.forEach((h, k) => { h.w = putHand(h.cards, handX(k, n), G.playerY, sw, 1, 200 + k * 20, 0.38, h); });
+}
+function label(cards, h){
+  if (!cards.length) return '';
+  const inf = info(cards);
+  if (inf.total > 21) return tr('Dood ', 'Bust ') + inf.total;
+  if (cards.length === 1) return val(cards[0]) === 1 ? tr('Aas', 'Ace') : String(inf.total);
+  if (cards.length === 2 && inf.total === 21 && !(h && h.split)) return 'Blackjack';
+  return inf.soft && inf.total < 21 ? `Soft ${inf.total - 10} / ${inf.total}` : String(inf.total);
+}
+
+/* ---------- chips ---------- */
+const DEN = [500, 100, 25, 5, 2.5, 1, 0.5];
+const ckey = d => 'c' + String(d).replace('.', '_');
+const clab = d => d === 2.5 ? '2½' : d === 0.5 ? '½' : String(d);
+function greedy(a){ const out = []; a = r2(a); for (const d of DEN) while (a >= d - 1e-9) { out.push(d); a = r2(a - d); } return out; }
+const sum = ds => r2(ds.reduce((a, b) => a + b, 0));
+const sdy = n => n <= 1 ? 0 : Math.min(3.2, 44 / (n - 1));
+function bankLayout(a){
+  a = Math.max(0, r2(a)); let rem = r2(a % 5); const B = Math.round((a - rem) / 5), small = [];
+  for (const d of [2.5, 1, 0.5]) while (rem >= d - 1e-9) { small.push(d); rem = r2(rem - d); }
+  const n5 = B <= 10 ? B : 5 + (B % 5), C = (B - n5) / 5, n25 = C <= 7 ? C : 4 + (C % 4), Dh = (C - n25) / 4, n100 = Dh <= 14 ? Dh : 10 + (Dh % 5), n500 = (Dh - n100) / 5;
+  const cols = [{k:100, ds:Array(n100).fill(100)}, {k:25, ds:Array(n25).fill(25)}, {k:5, ds:Array(n5).fill(5)}];
+  if (n500) cols.push({k:500, ds:Array(Math.min(n500, 40)).fill(500)});
+  if (small.length) cols.push({k:1, ds:small});
+  return cols;
+}
+function bankPos(d, a){
+  const cols = bankLayout(a == null ? V.bank : a); let i = cols.findIndex(c => c.k === d); if (i < 0) i = d === 100 ? 0 : d === 25 ? 1 : 2;
+  const n = cols[i].ds.length; return {x: colX(i), y: G.bank.y - Math.max(0, n - 1) * sdy(n)};
+}
+const chipHTML = (d, x, y, z, pop) => `<i class="chip ${ckey(d)}${pop ? ' pop' : ''}" data-l="${clab(d)}" style="transform:translate(${x}px,${y}px);z-index:${z}"></i>`;
+function stackHTML(ds, x, y, zb, popFrom){ const dy = sdy(ds.length); return ds.map((d, i) => chipHTML(d, x, y - i * dy, zb + i, popFrom != null && i >= popFrom)).join(''); }
+function drawChips(){
+  let h = ''; const cols = bankLayout(V.bank), now = {};
+  cols.forEach((c, i) => { now[c.k] = c.ds.length; h += stackHTML(c.ds, colX(i), G.bank.y, 10 + i * 50, V.prev[c.k] != null && c.ds.length > V.prev[c.k] ? V.prev[c.k] : null); });
+  V.prev = now; V.ncols = cols.length;
+  if (V.next > 0) h += stackHTML(greedy(V.next), G.W / 2, G.betY, 300);
+  const n = S.me.hands.length;
+  S.me.hands.forEach((hd, k) => { const x = handX(k, n); if (hd.vbet > 0) h += stackHTML(greedy(hd.vbet), x, G.betY, 300 + k * 60); if (hd.vpay > 0) h += stackHTML(greedy(hd.vpay), x + G.cs + 3, G.betY, 330 + k * 60); });
+  if (V.ins > 0) { const p = insPos(); h += stackHTML(greedy(V.ins), p.x, p.y, 290); }
+  $('chipsS').innerHTML = h;
+  const bk = $('bank'); bk.style.left = (colX(cols.length - 1) + G.cs / 2 + 9) + 'px'; bk.style.top = G.bank.y + 'px'; bk.textContent = 'Bank ' + fmtN(V.bank);
+}
+function fly(from, to, ds, stagger){
+  if (!ds.length || T.speed === 0) return Promise.resolve();
+  const L = $('chipsL'), dur = Math.round(300 * T.speed), dy = sdy(ds.length), els = [];
+  ds.forEach((d, i) => { const el = document.createElement('i'); el.className = 'chip fly ' + ckey(d); el.dataset.l = clab(d); el.style.transform = `translate(${from.x}px,${from.y - i * dy}px)`; el.style.zIndex = 800 + i; L.appendChild(el); els.push(el); });
+  void L.offsetWidth;
+  const st = (stagger || 0) * T.speed;
+  els.forEach((el, i) => { el.style.transition = `transform ${dur}ms cubic-bezier(.3,.75,.3,1) ${Math.round(i * st)}ms`; el.style.transform = `translate(${to.x}px,${to.y - i * dy}px)`; });
+  return new Promise(res => setTimeout(() => { els.forEach(el => el.remove()); snd.chip(); res(); }, dur + (ds.length - 1) * st + 20));
+}
+function busy(p){ V.busy.push(p); const done = () => { V.busy = V.busy.filter(q => q !== p); if (!V.busy.length && S.pending && S.pending.type === 'deal') { syncVisual(); layoutStatic(); } }; p.then(done, done); return p; }
+function syncVisual(){
+  if (S.pending && S.pending.type === 'deal') {
+    const cap = Math.min(500, Math.max(0, stats.bank)); if (S.bet > cap) S.bet = Math.max(0, Math.floor(cap / 5) * 5);
+    if (sum(S.betChips) !== S.bet) S.betChips = greedy(S.bet);
+    V.next = S.bet; V.bank = r2(stats.bank - S.bet);
+  } else V.bank = stats.bank;
+}
+function stake(x){ stats.bank = r2(stats.bank - x); S.staked = r2(S.staked + x); }
+async function bankOut(amount, to){ V.bank = r2(V.bank - amount); drawChips(); await fly(BANKPT(), to, greedy(amount)); }
+function addChip(v){
+  if (!S.pending || S.pending.type !== 'deal' || stats.bank < 5 || S.bet + v > Math.min(500, stats.bank)) return;
+  const from = bankPos(v); S.bet += v; S.betChips.push(v); V.bank = r2(V.bank - v); drawChips(); renderControls(); save();
+  busy(fly(from, CENTER(), [v]).then(() => { V.next = r2(V.next + v); layoutStatic(); }));
+}
+function takeChip(all){
+  if (!S.pending || S.pending.type !== 'deal' || !S.betChips.length) return;
+  const ds = all ? S.betChips.splice(0) : [S.betChips.pop()], amt = sum(ds);
+  S.bet = r2(S.bet - amt); V.next = Math.max(0, r2(V.next - amt)); layoutStatic(); renderControls(); save();
+  busy(fly(CENTER(), all ? BANKPT() : bankPos(ds[0], V.bank + ds[0]), ds).then(() => { V.bank = r2(V.bank + amt); layoutStatic(); }));
+}
+
+/* ---------- labels, spots and the top line ---------- */
+const lb = (x, y, txt, cls) => `<span class="lb ${cls}" style="left:${x}px;top:${y}px">${txt}</span>`;
+function drawLabels(){
+  let h = '', sp = ''; const hands = S.me.hands, n = hands.length, act = S.pending && S.pending.type === 'act', betting = S.pending && S.pending.type === 'deal';
+  if (S.dealer.length) { const di = info(S.dealer); h += lb(G.W / 2, G.dealerY + G.ch / 2 + 13, di.soft && di.total >= 17 && di.total < 21 ? String(di.total) : label(S.dealer), 'tot'); }
+  S.bots.forEach((b, k) => { h += lb(botX(k), G.midY + G.ch * 0.25 + 7, b.hands.map(x => label(x.cards, x)).join(' | '), 'bot'); });
+  hands.forEach((hd, k) => {
+    const x = handX(k, n), on = act && k === S.me.active;
+    if (on) sp += `<i class="actv" style="left:${x}px;top:${G.playerY}px;width:${(hd.w || G.cw) + 14}px;height:${G.ch + 14}px"></i>`;
+    sp += `<i class="spot" style="left:${x}px;top:${G.betY}px"></i>`;
+    if (hd.cards.length) h += lb(x, G.playerY - G.ch / 2 - 13, label(hd.cards, hd), 'tot' + (on ? ' on' : ''));
+    if (hd.res) h += lb(x, G.playerY - (hd.bonus ? 12 : 0), hd.res.t, 'res ' + hd.res.k);
+    if (hd.bonus) h += lb(x, G.playerY + 14, '7 7 7 bonus ' + fmtU(hd.bonus), 'res win');
+    const amt = r2((hd.vbet || 0) + (hd.vpay || 0)); if (amt > 0) h += lb(x + (hd.vpay > 0 ? (G.cs + 3) / 2 : 0), G.betY + G.cs / 2 + 10, fmtN(amt), 'amt');
+  });
+  if (!n) sp += `<i class="spot" style="left:${G.W / 2}px;top:${G.betY}px"></i>`;
+  if (V.next > 0) h += lb(G.W / 2, G.betY + G.cs / 2 + 10, tr('Inzet ', 'Bet ') + fmtN(V.next), 'amt');
+  else if (betting && S.bet === 0 && stats.bank >= 5) h += lb(G.W / 2, G.betY + G.cs / 2 + 10, tr('Plaats je inzet', 'Place your bet'), 'amt');
+  if (V.ins > 0) h += lb(insPos().x, G.betY + G.cs / 2 + 10, tr('Verz. ', 'Ins. ') + fmtN(V.ins), 'amt');
+  $('labels').innerHTML = h; $('spots').innerHTML = sp;
+  const sb = $('spotBtn'); sb.style.left = G.W / 2 + 'px'; sb.style.top = (G.betY - 6) + 'px'; sb.style.width = (G.cs + 30) + 'px'; sb.style.height = (G.cs + 44) + 'px'; sb.disabled = !betting || !S.betChips.length;
+  document.querySelectorAll('.bankhit').forEach((b, i) => { b.style.left = colX(i) + 'px'; b.style.top = (G.bank.y - 16) + 'px'; b.style.width = (G.cs + 4) + 'px'; b.style.height = (G.cs + 40) + 'px'; b.disabled = !betting; });
+}
+function quizDue(){ return cfg.quiz > 0 && cfg.show !== 1 && S.pos > 0 && (S.sinceQuiz >= cfg.quiz || S.needShuffle); }
+function renderTop(){
+  $('statTxt').textContent = (cfg.rec ? '\u25cf ' + LOG.rounds.length + ' \u00b7 ' : '') + `${tr('Strategie', 'Strategy')} ${stats.ok}/${stats.dec}` + (stats.dec ? ` (${pct(stats.ok / stats.dec)}%)` : '') + ` · ${tr('Telling', 'Count')} ${stats.qok}/${stats.qz} · ${tr('Netto', 'Net')} ${fmtU(stats.net)}`;
+  const cb = $('countBtn'); cb.setAttribute('aria-pressed', cfg.show ? 'true' : 'false');
+  cb.textContent = cfg.show === 1 ? `RC ${fmtU(S.rc)} \u00b7 TC ${fmtT(trueCount())}` : cfg.show === 2 ? tr('Teltrainer', 'Count trainer') : tr('Telling uit', 'Count off');
+  const len = S.shoe.length || 1, st = $('shoeTxt');
+  st.textContent = S.needShuffle ? tr('snijkaart eruit', 'cut card out') : fix1(decksLeft()) + ' decks'; st.classList.toggle('out', S.needShuffle);
+  $('shoeFill').style.width = (100 * (len - S.pos) / len) + '%'; $('shoeCut').style.left = (100 * (len - S.cut) / len) + '%';
+  const dp = $('discPile'), th = Math.round(8 * S.pos / len); dp.style.opacity = S.pos ? 1 : 0; dp.style.boxShadow = `0 ${th}px 0 #cfc6ad, 0 ${th + 3}px 6px rgba(0,0,0,.45)`;
+  $('feltPrint').innerHTML = tr(`Blackjack betaalt ${cfg.pay === 1.5 ? '3 tegen 2' : '6 tegen 5'}<br>Dealer past op elke 17`, `Blackjack pays ${cfg.pay === 1.5 ? '3 to 2' : '6 to 5'}<br>Dealer stands on all 17s`);
+  $('sndBtn').setAttribute('aria-pressed', cfg.sound ? 'true' : 'false');
+}
+function layoutStatic(){ drawChips(); drawLabels(); renderTop(); }
+function layout(){ placeCards(); layoutStatic(); }
+function renderControls(){
+  const p = S.pending, t = p ? p.type : '', inRound = t === 'act' || t === '';
+  $('insRow').hidden = t !== 'ins'; $('dealRow').hidden = t !== 'deal'; $('actRow').hidden = t === 'ins' || t === 'deal';
+  for (const k of 'HSDP') $('b' + k).disabled = !(t === 'act' && p.lg[k]);
+  const broke = stats.bank < 5, cap = Math.min(500, stats.bank), db = $('dealBtn');
+  db.textContent = broke ? tr('Bank aanvullen tot 500', 'Refill bank to 500') : quizDue() ? tr('Teltest', 'Count check') : tr('Delen', 'Deal'); db.disabled = !broke && S.bet < 5;
+  document.querySelectorAll('.chipbtn').forEach(b => { b.disabled = broke || S.bet + (+b.dataset.v) > cap; });
+  $('betClear').disabled = !S.betChips.length; $('betClear').style.opacity = S.betChips.length ? 1 : 0.35;
+  return inRound;
+}
+function applyCfg(){ if (!(cfg.pace >= 0.2 && cfg.pace <= 1.5)) cfg.pace = 1.1; if (![0, 1, 2].includes(cfg.show)) cfg.show = 0; setSpeed(); applyLang(); $('sPace').value = cfg.pace; $('paceTxt').textContent = fix1(cfg.pace) + ' s'; recUI(); }
+function toast(txt){ const el = $('toast'); el.textContent = txt; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 1900); }
+function banner(r){
+  const el = $('banner'); el.hidden = false; $('feltPrint').hidden = true;
+  el.className = 'banner ' + (r.net > 0 ? 'win' : r.net < 0 ? 'lose' : 'push');
+  $('banMain').textContent = r.net > 0 ? tr('Je wint ', 'You win ') + fmtN(r.net) : r.net < 0 ? tr('Dealer pakt ', 'Dealer takes ') + fmtN(r.net) : tr('Gelijkspel', 'Push');
+  $('banSub').textContent = r.msg;
+  const bk = $('bank'); bk.classList.remove('up', 'down'); void bk.offsetWidth; if (r.net) bk.classList.add(r.net > 0 ? 'up' : 'down');
+}
+function ask(p){ return new Promise(res => { p.res = res; S.pending = p; renderControls(); layout(); }); }
+function answer(type, a){ const p = S.pending; if (!p || p.type !== type) return; if (type === 'act' && !p.lg[a]) return; S.pending = null; renderControls(); p.res(a); }
+
+/* ---------- round ---------- */
+function tick(c){
+  if (cfg.show !== 2 || T.speed === 0 || c.x == null) return;
+  const v = hilo(c), el = document.createElement('span'), w = G.cw * (c.sc || 1);
+  el.className = 'tick ' + (v > 0 ? 'p' : v < 0 ? 'm' : 'z'); el.textContent = v > 0 ? '+1' : v < 0 ? '\u22121' : '0';
+  el.style.left = (c.x + w / 2 - 3) + 'px'; el.style.top = (c.y - w * 0.7 + 3) + 'px';
+  $('ticks').appendChild(el); setTimeout(() => el.remove(), 1500);
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function dealTo(cards, ms, o){
+  const c = draw(); if (o && o.side) c.side = true;
+  const mv = cardMv(), gap = cfg.pace * 1000 * T.speed;
+  mkCardEl(c); cards.push(c); placeCards(); snd.card();
+  setTimeout(() => { if (c.el) { c.el.classList.add('up'); tick(c); } }, mv * 0.45);
+  await wait(mv * 0.8); layoutStatic();
+  await wait(Math.max(0, gap - mv * 0.8));
+}
+function after(h){
+  const inf = info(h.cards);
+  if (inf.total > 21) { h.bust = true; h.done = true; } else if (inf.total === 21) h.done = true;
+  if (!h.split && h.cards.length === 3 && h.cards.every(c => c.r === 7)) h.bonus = h.bet;
+}
+async function playSeat(seat, human){
+  const up = S.dealer[0];
+  for (let i = 0; i < seat.hands.length; i++) {
+    for (;;) {
+      const h = seat.hands[i];
+      if (h.done) break;
+      if (human) seat.active = i;
+      if (h.cards.length === 1) await dealTo(h.cards, 250);
+      if (info(h.cards).total >= 21) { h.done = true; break; }
+      const lg = legal(seat, h);
+      if (human && stats.bank < h.bet) { lg.D = false; lg.P = false; }
+      if (h.splitAces && !lg.P) { h.done = true; break; }
+      const ev = evaluate(h, lg, up);
+      let a;
+      if (human) { a = await ask({type:'act', lg}); grade(a, ev, lg, h); }
+      else { await sleep(280); a = ev.best; }
+      if (a === 'S') h.done = true;
+      else if (a === 'H') { await dealTo(h.cards, 240); after(h); layout(); }
+      else if (a === 'D') {
+        if (human) { stake(h.bet); await bankOut(h.bet, spotOf(i, seat.hands.length)); h.vbet = r2(h.vbet + h.bet); layoutStatic(); }
+        h.bet *= 2; await dealTo(h.cards, 260, {side:true}); after(h); h.done = true; layout();
+      }
+      else if (a === 'P') {
+        const aces = val(h.cards[0]) === 1, a1 = mk(h.bet), a2 = mk(h.bet), n0 = seat.hands.length;
+        a1.cards = [h.cards[0]]; a2.cards = [h.cards[1]]; a1.split = a2.split = true; a1.splitAces = a2.splitAces = aces;
+        if (human) {
+          stake(h.bet); const from = spotOf(i, n0); a1.vbet = 0; a2.vbet = 0; V.bank = r2(V.bank - h.bet);
+          seat.hands.splice(i, 1, a1, a2); layout();
+          await Promise.all([fly(from, spotOf(i, n0 + 1), greedy(h.bet)), fly(BANKPT(), spotOf(i + 1, n0 + 1), greedy(h.bet))]);
+          a1.vbet = a2.vbet = h.bet; layout();
+        } else { seat.hands.splice(i, 1, a1, a2); layout(); await sleep(200); }
+      }
+    }
+  }
+  seat.active = -1;
+}
+async function dealerPlay(){
+  const all = S.bots.concat([S.me]).reduce((a, s) => a.concat(s.hands), []);
+  const live = all.filter(h => !h.bust), open = live.filter(h => !isBJ(h)), uv = val(S.dealer[0]);
+  if (!(S.ins > 0 || open.length || (live.length && (uv === 1 || uv === 10)))) return;
+  await dealTo(S.dealer, 430);
+  if (info(S.dealer).total === 21 || !open.length) return;
+  while (info(S.dealer).total < 17) await dealTo(S.dealer, 430);
+}
+function settle(){
+  const d = info(S.dealer), played = S.dealer.length > 1, dBJ = S.dealer.length === 2 && d.total === 21, dBust = d.total > 21;
+  const pay = h => {
+    let p, k; const t = info(h.cards).total;
+    if (h.bust) { p = -h.bet; k = 'lose'; }
+    else if (isBJ(h)) { if (dBJ) { p = 0; k = 'push'; } else { p = h.bet * cfg.pay; k = 'win'; } }
+    else if (dBJ) { p = -h.bet; k = 'lose'; }
+    else if (dBust || t > d.total) { p = h.bet; k = 'win'; }
+    else if (t === d.total) { p = 0; k = 'push'; }
+    else { p = -h.bet; k = 'lose'; }
+    h.res = {k, t: k === 'push' ? tr('Gelijk', 'Push') : (k === 'win' ? (isBJ(h) ? 'Blackjack ' : tr('Winst ', 'Win ')) : tr('Verlies ', 'Lose ')) + fmtU(p)};
+    h.pay = p + h.bonus; return h.pay;
+  };
+  S.bots.forEach(b => b.hands.forEach(pay));
+  let net = 0, back = 0; S.me.hands.forEach(h => { const p = pay(h); net += p; back += h.bet + p; });
+  let msg = !played ? tr('Dealer trekt geen kaart.', 'Dealer does not draw.') : dBJ ? tr('Dealer heeft blackjack.', 'Dealer has blackjack.') : dBust ? tr(`Dealer koopt zich dood met ${d.total}.`, `Dealer busts with ${d.total}.`) : tr(`Dealer past op ${d.total}.`, `Dealer stands on ${d.total}.`);
+  if (S.ins) { const ip = dBJ ? 2 * S.ins : -S.ins; net += ip; back += S.ins + ip; msg += tr(' Verzekering ', ' Insurance ') + fmtU(ip) + '.'; }
+  stats.net = r2(stats.net + net); stats.hands++; S.sinceQuiz++;
+  return {net: r2(net), back: r2(back), msg, dBJ};
+}
+async function payout(r){
+  const hs = S.me.hands, n = hs.length, p1 = [], p2 = [];
+  hs.forEach((h, k) => {
+    const sp = spotOf(k, n);
+    if (h.pay < 0) { const ds = greedy(h.vbet); h.vbet = 0; p1.push(fly(sp, TRAY(), ds)); }
+    else if (h.pay > 0) p1.push(fly(TRAY(), {x: sp.x + G.cs + 3, y: sp.y}, greedy(h.pay)).then(() => { h.vpay = h.pay; }));
+  });
+  if (S.ins) { const ip = insPos(); if (r.dBJ) p1.push(fly(TRAY(), ip, greedy(2 * S.ins)).then(() => { V.ins = r2(3 * S.ins); })); else { const ds = greedy(V.ins); V.ins = 0; p1.push(fly(ip, TRAY(), ds)); } }
+  layoutStatic(); await Promise.all(p1); layoutStatic();
+  if (r.net > 0) (hs.some(isBJ) ? snd.bj : snd.win)(); else if (r.net < 0) snd.lose(); else snd.push();
+  await sleep(170);
+  let back = 0;
+  hs.forEach((h, k) => { const amt = r2((h.vbet || 0) + (h.vpay || 0)); if (amt > 0) { h.vbet = 0; h.vpay = 0; back += amt; p2.push(fly(spotOf(k, n), BANKPT(), greedy(amt))); } });
+  if (V.ins > 0) { back += V.ins; p2.push(fly(insPos(), BANKPT(), greedy(V.ins))); V.ins = 0; }
+  layoutStatic(); await Promise.all(p2);
+  V.bank = r2(V.bank + back); layoutStatic();
+}
+function record(r){
+  const doc = {t: new Date().toISOString(), epoch: stats.epoch, hand: stats.hands, bet: S.bet, up: upKey(S.dealer[0]),
+    dealer: S.dealer.map(c => RANK[c.r]).join(' '), dealerTotal: info(S.dealer).total,
+    hands: S.me.hands.map(h => ({cards: h.cards.map(c => RANK[c.r]).join(' '), total: info(h.cards).total, bet: h.bet, res: h.res.k, pay: h.pay, blackjack: isBJ(h), afterSplit: h.split})),
+    insurance: S.ins, net: r.net, bank: stats.bank, runningCount: S.rc, decksLeft: Math.round(decksLeft() * 10) / 10, otherPlayers: cfg.bots, countShown: cfg.show === 1, countMode: ['off', 'visible', 'trainer'][cfg.show] || 'off', secondsPerCard: cfg.pace, decisions: S.log};
+  const id = newId(); push(db => db.collection('rounds').doc(id).set(doc)); pushState(); logAdd('rounds', doc);
+}
+async function sweep(){
+  $('banner').hidden = true; $('feltPrint').hidden = false;
+  const all = S.dealer.concat(...S.bots.map(b => [].concat(...b.hands.map(h => h.cards))), ...S.me.hands.map(h => h.cards)).filter(c => c.el);
+  S.dealer = []; S.bots = []; S.me = {hands:[], active:-1}; layoutStatic();
+  if (!all.length) return;
+  all.forEach((c, i) => { c.el.classList.remove('up', 'glow', 'dim'); c.el.style.zIndex = 600 + i; c.el.style.transitionDuration = Math.round(300 * T.speed) + 'ms'; c.el.style.transitionDelay = Math.round(i * 12 * T.speed) + 'ms'; setT(c.el, G.disc.x, G.disc.y, 0, 0.72); });
+  snd.card(); await sleep(310 + all.length * 12);
+  all.forEach(c => { c.el.remove(); c.el = null; }); renderTop();
+}
+async function shuffle(){
+  toast(tr('Schudden. De telling begint weer op 0.', 'Shuffling. The count starts again at 0.'));
+  if (T.speed > 0) {
+    const L = $('cardsL'), gs = [];
+    for (let i = 0; i < 7; i++) { const el = document.createElement('div'); el.className = 'card'; el.innerHTML = '<div class="flip"><div class="face back"></div></div>'; setT(el, G.disc.x, G.disc.y, 0, 0.72); el.style.transitionDuration = Math.round(300 * T.speed) + 'ms'; el.style.transitionDelay = Math.round(i * 55 * T.speed) + 'ms'; L.appendChild(el); gs.push(el); }
+    void L.offsetWidth; gs.forEach(el => setT(el, G.shoe.x, G.shoe.y, 0, 0.72)); snd.card();
+    await sleep(320 + 7 * 55); gs.forEach(el => el.remove());
+  }
+  newShoe(); renderTop();
+}
+async function round(){
+  S.pending = null; renderControls();
+  await sweep();
+  if (S.needShuffle) await shuffle();
+  S.ins = 0; V.ins = 0; S.log = []; S.staked = 0;
+  const h0 = mk(S.bet); h0.vbet = S.bet; S.me = {hands:[h0], active:-1}; V.next = 0; stake(S.bet); V.bank = stats.bank;
+  S.bots = Array.from({length: cfg.bots}, () => ({hands:[mk(5)], active:-1}));
+  $('fbBody').innerHTML = `<p class="hint">${tr('Jij bent aan zet. Het oordeel over elke keuze verschijnt hier.', 'Your move. The verdict on each choice shows up here.')}</p>`;
+  renderControls(); layout();
+  const first = S.bots.map(b => b.hands[0]).concat([h0]);
+  for (const h of first) await dealTo(h.cards, 230);
+  await dealTo(S.dealer, 230);
+  for (const h of first) await dealTo(h.cards, 230);
+  if (isBJ(h0)) { h0.cards.forEach(c => c.el.classList.add('glow')); snd.bj(); await sleep(350); }
+  if (val(S.dealer[0]) === 1 && cfg.ins && !isBJ(h0) && stats.bank >= S.bet / 2) {
+    const a = await ask({type:'ins'}); gradeIns(a);
+    if (a === 'Y') { S.ins = S.bet / 2; stake(S.ins); await bankOut(S.ins, insPos()); V.ins = S.ins; layoutStatic(); }
+  }
+  for (const b of S.bots) await playSeat(b, false);
+  await playSeat(S.me, true);
+  layout();
+  await dealerPlay();
+  const r = settle(); layout();
+  await payout(r);
+  stats.bank = r2(stats.bank + r.back); S.staked = 0; V.bank = stats.bank; V.ins = 0;
+  banner(r); save(); record(r);
+  const cap = Math.min(500, Math.max(0, stats.bank)); if (S.bet > cap) S.bet = Math.max(0, Math.floor(cap / 5) * 5);
+  S.betChips = greedy(S.bet);
+  if (S.bet >= 5 && T.speed > 0) { V.bank = r2(stats.bank - S.bet); drawChips(); await fly(BANKPT(), CENTER(), S.betChips); }
+  S.pending = {type:'deal'}; syncVisual(); renderControls(); layout();
+}
+function quiz(){
+  return new Promise(res => {
+    let v = 0; const show = () => { $('qVal').textContent = fmtU(v); };
+    $('qTitle').textContent = S.needShuffle ? tr('Laatste telling voor het schudden', 'Last count before the shuffle') : tr('Teltest', 'Count check');
+    $('qAsk').hidden = false; $('qRes').hidden = true; $('qCont').hidden = true; show(); $('quiz').hidden = false;
+    document.querySelectorAll('.qsteps button').forEach(b => { b.onclick = () => { v += +b.dataset.d; show(); }; });
+    $('qCheck').onclick = () => {
+      const ok = v === S.rc; stats.qz++; if (ok) stats.qok++;
+      const chk = {t: new Date().toISOString(), epoch: stats.epoch, hand: stats.hands, said: v, runningCount: S.rc, ok, decksLeft: Math.round(decksLeft() * 10) / 10, beforeShuffle: S.needShuffle};
+      const cid = newId(); push(db => db.collection('checks').doc(cid).set(chk)); logAdd('checks', chk);
+      $('qRes').innerHTML = head(ok, ok ? tr('Goed', 'Correct') : tr('Net niet', 'Not quite')) +
+        `<p style="margin-top:8px">Running count: <b>${fmtU(S.rc)}</b>${ok ? '' : tr(` (jij zei ${fmtU(v)})`, ` (you said ${fmtU(v)})`)}.</p>` +
+        `<p>${tr(`True count: ${fmtU(S.rc)} gedeeld door ${fix1(decksLeft())} resterende decks is`, `True count: ${fmtU(S.rc)} divided by ${fix1(decksLeft())} decks left is`)} <b>${fmtT(trueCount())}</b>.</p>` +
+        `<p class="hint" style="margin-top:8px">${tr('Hi-Lo: 2 tot en met 6 tellen +1, 7 tot en met 9 tellen 0, tienen en azen tellen −1.', 'Hi-Lo: 2 to 6 count +1, 7 to 9 count 0, tens and aces count −1.')}</p>`;
+      $('qAsk').hidden = true; $('qRes').hidden = false; $('qCont').hidden = false; $('qCont').focus();
+    };
+    $('qCont').onclick = () => { $('quiz').hidden = true; S.sinceQuiz = 0; save(); res(); };
+  });
+}
+async function onDeal(){
+  if (!S.pending || S.pending.type !== 'deal') return;
+  if (stats.bank < 5) {
+    S.pending = null; renderControls(); const add = r2(500 - stats.bank);
+    await fly(TRAY(), BANKPT(), greedy(add).slice(0, 8));
+    stats.bank = 500; stats.refills++; S.bet = 5; S.betChips = [5]; S.pending = {type:'deal'}; syncVisual(); save(); pushState(); renderControls(); layout(); return;
+  }
+  if (S.bet < 5) return;
+  S.pending = null; renderControls();
+  await Promise.all(V.busy);
+  if (quizDue()) await quiz();
+  await round();
+}
+T.onDeal = onDeal; T.answer = answer;
+
+/* ---------- recorder: a local log of every hand, exported as one file for analysis ---------- */
+const LOG = {rounds:[], checks:[], armed:false, note:''};
+function logLoad(){ try { const a = JSON.parse(localStorage.getItem('cutcard_log') || 'null'); if (a && Array.isArray(a.rounds)) { LOG.rounds = a.rounds; LOG.checks = Array.isArray(a.checks) ? a.checks : []; } } catch (e) {} }
+function logSave(){ try { localStorage.setItem('cutcard_log', JSON.stringify({rounds: LOG.rounds, checks: LOG.checks})); } catch (e) {} }
+function logAdd(kind, doc){ if (!cfg.rec) return; const a = LOG[kind]; a.push(doc); if (a.length > 3000) a.splice(0, a.length - 3000); logSave(); recUI(); }
+function recUI(){
+  const n = LOG.rounds.length, ex = $('recExport'), cl = $('recClear'); if (!ex) return;
+  ex.textContent = tr(`Exporteer opname (${n})`, `Export recording (${n})`); ex.disabled = !n;
+  cl.textContent = LOG.armed ? tr('Tik nogmaals om te wissen', 'Tap again to clear') : tr('Wis opname', 'Clear recording'); cl.disabled = !n;
+  $('recTxt').textContent = LOG.note || tr(`Recorder ${cfg.rec ? 'aan' : 'uit'}: ${n} handen opgenomen op dit apparaat. Exporteer het bestand en upload het bij een AI voor een analyse van je spel.`, `Recorder ${cfg.rec ? 'on' : 'off'}: ${n} hands recorded on this device. Export the file and upload it to an AI for an analysis of your play.`);
+}
+const dlReady = (async () => { try { const cl = window.claude; return cl && cl.use ? await cl.use('downloads') : null; } catch (e) { return null; } })();
+async function recExport(){
+  const out = {
+    about: {app: 'Cut Card Trainer', exported: new Date().toISOString(),
+      purpose: 'Log of blackjack practice hands. Analyse the decisions: which hand types are misplayed most, what the mistakes cost, and how the count checks went.',
+      rules: 'Holland Casino rules: dealer stands on soft 17, no hole card (a dealer blackjack also takes doubled and split bets), double only on hard 9, 10 or 11 (also after a split), split up to 4 hands, split aces get one card each, three 7s in the first three cards pay a bonus of 1 bet.',
+      fields: {
+        rounds: 'One entry per round. bet = starting bet, up = dealer upcard, dealer = all dealer cards, hands = final player hands (cards, total, bet, res win/lose/push, pay in chips), insurance = insurance stake, net = result of the round in chips, bank = bank after the round, runningCount = Hi-Lo running count after the round, countMode = off, visible or trainer.',
+        decisions: 'One entry per choice inside a round. k = hand type (H16 hard 16, S18 soft 18, P8 pair of 8s, INS insurance), cards = the hand at that moment, up = dealer upcard, chose and best = H hit, S stand, D double, P split, Y or N for insurance, ok = whether the choice was right, byCount = right only because of the count, cost = expected loss as a fraction of the bet, tc = true count at that moment, afterSplit = hand came from a split.',
+        checks: 'Count checks. said = the running count the player answered, runningCount = the real one, ok = whether they match.'}},
+    settings: cfg, totals: stats, rounds: LOG.rounds, checks: LOG.checks};
+  const name = 'blackjack-sessie-' + new Date().toISOString().slice(0, 10) + '.json', text = JSON.stringify(out, null, 1);
+  const dl = await dlReady; let note;
+  if (dl) {
+    try { await dl.save({filename: name, data: text}); note = tr('Opgeslagen als ' + name + '.', 'Saved as ' + name + '.'); }
+    catch (e) { note = e && e.code === 'declined' ? '' : tr('Opslaan lukt in deze weergave niet. Open de trainer in een browser op je computer en probeer het daar.', 'Saving does not work in this view. Open the trainer in a browser on your computer and try there.'); }
+  } else if (window.claude) note = tr('Opslaan lukt in deze weergave niet. Open de trainer in een browser op je computer en probeer het daar.', 'Saving does not work in this view. Open the trainer in a browser on your computer and try there.');
+  else {
+    try { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([text], {type: 'application/json'})); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); note = tr('Opgeslagen als ' + name + ' in je downloads.', 'Saved as ' + name + ' in your downloads.'); }
+    catch (e) { note = tr('Opslaan is niet gelukt.', 'Saving failed.'); }
+  }
+  LOG.note = note; recUI(); LOG.note = '';
+}
+T.LOG = LOG;
+
+/* ---------- desktop app: install button and icon ---------- */
+function rr(x, a, b, w, h, r){ x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+function drawIcon(n){
+  n = n || 256; const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.scale(n / 256, n / 256);
+  const g = x.createRadialGradient(128, 80, 20, 128, 128, 190); g.addColorStop(0, '#1f6a4e'); g.addColorStop(1, '#082219');
+  x.fillStyle = g; rr(x, 8, 8, 240, 240, 54); x.fill(); x.lineWidth = 7; x.strokeStyle = '#d8b25c'; x.stroke();
+  x.save(); x.translate(152, 132); x.rotate(0.24); x.fillStyle = '#d8b25c'; rr(x, -46, -66, 92, 132, 12); x.fill(); x.restore();
+  x.save(); x.translate(108, 128); x.rotate(-0.16); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 14; x.shadowOffsetY = 5; x.fillStyle = '#f4ecd6'; rr(x, -48, -68, 96, 136, 12); x.fill();
+  x.shadowColor = 'transparent'; x.fillStyle = '#b02a20'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 64px Georgia, serif'; x.fillText('A', 0, -16); x.font = '48px Georgia, serif'; x.fillText('♦', 0, 36); x.restore();
+  return c.toDataURL('image/png');
+}
+T.icon = drawIcon;
+(async () => {
+  let d = null; try { const cl = window.claude; d = cl && cl.use ? await cl.use('desktop') : null; } catch (e) {}
+  if (!d) return;
+  try { if (d.app && d.app.dock) d.app.dock.setIcon(drawIcon()).catch(() => {}); } catch (e) {}
+  const btn = $('installBtn');
+  const offer = st => {
+    if (st === 'opened' || st === 'cancelled') return;
+    const open = st === 'installed' && d.install.open;
+    btn.hidden = !(open || st === 'available');
+    btn.textContent = open ? tr('Open app', 'Open app') : tr('Installeer als app', 'Install as app');
+    btn.onclick = () => d.install[open ? 'open' : 'request']().then(offer, () => {});
+  };
+  T.offer = () => { if (d.install) d.install.state().then(offer, () => {}); };
+  try { if (d.install) offer(await d.install.state()); } catch (e) {}
+})();
+
+/* ---------- wiring ---------- */
+for (const k of 'HSDP') $('b' + k).onclick = () => answer('act', k);
+$('bY').onclick = () => answer('ins', 'Y'); $('bN').onclick = () => answer('ins', 'N');
+$('dealBtn').onclick = onDeal;
+document.querySelectorAll('.chipbtn, .bankhit').forEach(b => { b.onclick = () => addChip(+b.dataset.v); });
+$('betClear').onclick = () => takeChip(true);
+$('spotBtn').onclick = () => takeChip(false);
+$('countBtn').onclick = () => { cfg.show = cfg.show === 1 ? 0 : cfg.show === 0 ? 2 : 1; save(); pushState(); renderTop(); renderControls(); };
+$('sndBtn').onclick = () => { cfg.sound = cfg.sound ? 0 : 1; save(); pushState(); renderTop(); if (cfg.sound) snd.chip(); };
+$('langBtn').onclick = () => { cfg.lang = EN() ? 'nl' : 'en'; save(); pushState(); applyLang(); setSync(); renderControls(); layout(); if (T.offer) T.offer(); if (S.pending && S.pending.type === 'deal' && !stats.hands) startHint(); };
+$('setBtn').onclick = () => { $('settings').hidden = false; };
+$('sClose').onclick = () => { $('settings').hidden = true; };
+$('sReset').onclick = () => { Object.assign(stats, {dec:0, ok:0, qz:0, qok:0, net:0, hands:0, bank: 500 - S.staked, refills:0, epoch: (stats.epoch || 1) + 1}); syncVisual(); save(); pushState(); renderControls(); layout(); };
+$('recExport').onclick = recExport;
+$('recClear').onclick = () => { if (!LOG.armed) { LOG.armed = true; recUI(); setTimeout(() => { LOG.armed = false; recUI(); }, 4000); return; } LOG.armed = false; LOG.rounds = []; LOG.checks = []; logSave(); recUI(); renderTop(); };
+$('sPace').oninput = e => { cfg.pace = Math.round(+e.target.value * 10) / 10; setSpeed(); $('paceTxt').textContent = fix1(cfg.pace) + ' s'; };
+$('sPace').onchange = () => { save(); pushState(); };
+const fbEl = $('fb');
+fbEl.onclick = () => { const o = fbEl.classList.toggle('open'); try { localStorage.setItem('cutcard_fb', o ? '1' : '0'); } catch (e) {} };
+const SEL = {sDecks:'decks', sPen:'pen', sBots:'bots', sQuiz:'quiz', sIns:'ins', sPay:'pay', sRec:'rec'};
+for (const id in SEL) $(id).onchange = e => {
+  cfg[SEL[id]] = +e.target.value;
+  if (id === 'sDecks' || id === 'sPen') S.needShuffle = true;
+  if (id === 'sRec') recUI();
+  save(); pushState(); renderTop(); renderControls();
+};
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || !$('settings').hidden || !$('quiz').hidden) return;
+  const k = e.key.toLowerCase(), map = {h:'H', k:'H', s:'S', p:'P', d:'D'};
+  if (S.pending && S.pending.type === 'act' && map[k]) answer('act', map[k]);
+  else if (k === 'y' || k === 'j' || k === 'n') answer('ins', k === 'n' ? 'N' : 'Y');
+  else if ((k === 'enter' || k === ' ') && !/^(BUTTON|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); onDeal(); }
+});
+window.__cutcard = T;
+
+function startHint(){ $('fbBody').innerHTML = `<p class="hint">${tr('Tik op de fiches om je inzet te bepalen en tik dan op Delen. Na elke keuze lees je hier of die goed was. Tik op dit vak voor meer of minder tekst.', 'Tap the chips to set your bet, then tap Deal. After each choice you read here whether it was right. Tap this box for more or less text.')}</p>`; }
+load(); logLoad();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+try { const o = localStorage.getItem('cutcard_fb'); if (o === '1' || (o == null && innerHeight >= 820)) fbEl.classList.add('open'); } catch (e) {}
+applyCfg();
+for (const id in SEL) $(id).value = String(cfg[SEL[id]]);
+measure(); newShoe();
+S.pending = {type:'deal'}; syncVisual(); renderControls(); layout(); setSync(); startHint();
+try { new ResizeObserver(() => { const w = G.W, h = G.H; measure(); if (w !== G.W || h !== G.H) layout(); }).observe($('scene')); } catch (e) { addEventListener('resize', () => { measure(); layout(); }); }
+pull();
+})();
+</script>
+</body>
+</html>
